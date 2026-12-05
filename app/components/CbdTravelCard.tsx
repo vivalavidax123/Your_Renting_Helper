@@ -13,6 +13,8 @@ function isCbdTravelPayload(value: Record<string, unknown>) {
     isJsonRecord(travel) &&
     typeof travel.distanceMeters === "number" &&
     (typeof travel.driveMinutes === "number" || travel.driveMinutes === null) &&
+    (typeof travel.driveMinutesNoTraffic === "number" ||
+      travel.driveMinutesNoTraffic === null) &&
     (typeof travel.transitMinutes === "number" ||
       travel.transitMinutes === null) &&
     (typeof travel.warning === "string" || travel.warning === null)
@@ -107,10 +109,16 @@ export function CbdTravelCard({ location }: { location: GeocodeLocation }) {
               <dd className="mt-1 text-2xl font-semibold text-ink">
                 {formatMinutes(travel.driveMinutes)}
               </dd>
+              {travel.driveMinutes !== null &&
+              travel.driveMinutesNoTraffic !== null ? (
+                <dd className="mt-0.5 text-xs text-ink-muted">
+                  {formatMinutes(travel.driveMinutesNoTraffic)} without traffic
+                </dd>
+              ) : null}
             </div>
           </dl>
           <p className="mt-3 text-sm text-ink-soft">
-            Weekday 8 am timetable and free-flow traffic.{" "}
+            Leaving 8 am on a weekday, with typical traffic.{" "}
             {formatDistance(travel.distanceMeters)} in a straight line to Town
             Hall.
           </p>
@@ -121,38 +129,18 @@ export function CbdTravelCard({ location }: { location: GeocodeLocation }) {
           ) : null}
           {travel.driveMinutes !== null || travel.transitMinutes !== null ? (
             <p className="mt-2 text-xs leading-5 text-ink-muted">
-              Data:{" "}
-              {travel.driveMinutes !== null ? (
-                <>
-                  <a
-                    href="https://www.geoapify.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline hover:text-ink-soft"
-                  >
-                    Geoapify
-                  </a>
-                  ,{" "}
-                  <a
-                    href="https://www.openstreetmap.org/copyright"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline hover:text-ink-soft"
-                  >
-                    &copy; OpenStreetMap contributors
-                  </a>
-                  {travel.transitMinutes !== null ? ", " : "."}
-                </>
-              ) : null}
-              {travel.transitMinutes !== null ? "Google Maps." : null}
+              Data: Google Maps.
             </p>
           ) : null}
           <MethodNotes>
             <li>
-              Public transport uses the usual weekday timetable at 8:00 am
-              Melbourne time.
+              Both trips leave at 8:00 am Melbourne time on a weekday. Public
+              transport uses the usual timetable.
             </li>
-            <li>Driving assumes free-flow traffic.</li>
+            <li>
+              Driving uses Google&apos;s typical traffic for that time; the
+              smaller figure shows the same route with no traffic.
+            </li>
             <li>Both times are rounded to the nearest 5 minutes.</li>
             <li>Actual trips vary.</li>
           </MethodNotes>

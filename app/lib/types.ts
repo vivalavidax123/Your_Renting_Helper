@@ -20,7 +20,9 @@ export type RequestState = "idle" | "loading" | "success" | "error";
 
 export type CbdTravel = {
   distanceMeters: number;
+  // Driving at the 8 am weekday departure, with typical traffic.
   driveMinutes: number | null;
+  driveMinutesNoTraffic: number | null;
   transitMinutes: number | null;
   warning: string | null;
 };
