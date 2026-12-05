@@ -8,7 +8,7 @@ The README is intentionally general. Historical debugging stories, superseded de
 
 ## Current Repository Status
 
-Status reviewed against committed `HEAD` on 2026-11-27.
+Status reviewed against committed `HEAD` on 2026-12-06.
 
 | Area                 | Current state                                              |
 | -------------------- | ---------------------------------------------------------- |
@@ -613,7 +613,7 @@ The tests mock provider, auth, or database dependencies where appropriate. CI do
 ### Reliability and operations
 
 - No application-level rate limiting on provider-backed search, CBD, AI analyst, or authenticated rent-contribution routes. Analyst tool calls also spend Google quota when the model decides to check CBD travel or terrain.
-- /api/cbd-travel and /api/terrain prevent response caching and call their providers on every request, creating a quota and cost-exposure risk. Terrain never changes, so it is a good candidate for storage if usage grows.
+- /api/cbd-travel and /api/terrain prevent response caching and call their providers on every request, creating a quota and cost-exposure risk. The hosted Google project caps Routes API at 300 requests a day (two per CBD lookup). Google's terms do not allow storing route durations; terrain never changes, so it is a good candidate for storage if usage grows.
 - No structured logging, monitoring dashboard, tracing, or error-tracking integration.
 - A database outage silently falls back to live Google calls and can increase quota usage.
 - Provider calls run within the request lifecycle; there are no background jobs or retries.
