@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { isJsonRecord, readApiResult } from "@/app/lib/api";
 import type { CbdTravel, GeocodeLocation, RequestState } from "@/app/lib/types";
-import { formatDistance } from "@/app/lib/utils";
+import { formatDistance, googleMapsDirectionsUrl } from "@/app/lib/utils";
 import { MethodNotes } from "./MethodNotes";
 
 function isCbdTravelPayload(value: Record<string, unknown>) {
@@ -17,6 +17,7 @@ function isCbdTravelPayload(value: Record<string, unknown>) {
       travel.driveMinutesNoTraffic === null) &&
     (typeof travel.transitMinutes === "number" ||
       travel.transitMinutes === null) &&
+    typeof travel.departureTime === "string" &&
     (typeof travel.warning === "string" || travel.warning === null)
   );
 }
@@ -28,6 +29,53 @@ function formatMinutes(value: number | null) {
   const minutes = value % 60;
 
   return hours > 0 ? `${hours} hr ${minutes} min` : `${minutes} min`;
+}
+
+const tileClass = "block rounded-lg bg-surface-subtle p-3";
+
+// One travel time. When the time is known, the tile opens the same trip in
+// Google Maps, leaving at the weekday 8 am the time was calculated for.
+function TravelTile({
+  label,
+  minutes,
+  note,
+  href,
+}: {
+  label: string;
+  minutes: number | null;
+  note?: string;
+  href: string;
+}) {
+  const body = (
+    <>
+      <span className="block text-xs text-ink-muted">{label}</span>
+      <span className="mt-1 block text-2xl font-semibold text-ink">
+        {formatMinutes(minutes)}
+      </span>
+      {note ? (
+        <span className="mt-0.5 block text-xs text-ink-muted">{note}</span>
+      ) : null}
+    </>
+  );
+
+  if (minutes === null) {
+    return <div className={tileClass}>{body}</div>;
+  }
+
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`${label}: ${formatMinutes(minutes)}. Open this trip in Google Maps (new tab)`}
+      className={`${tileClass} group transition-colors hover:bg-hover`}
+    >
+      {body}
+      <span className="mt-2 block text-xs font-medium text-ink-soft underline-offset-2 group-hover:underline">
+        Open in Google Maps ↗
+      </span>
+    </a>
+  );
 }
 
 export function CbdTravelCard({ location }: { location: GeocodeLocation }) {
@@ -97,26 +145,31 @@ export function CbdTravelCard({ location }: { location: GeocodeLocation }) {
 
       {state === "success" && travel ? (
         <>
-          <dl className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-lg bg-surface-subtle p-3">
-              <dt className="text-xs text-ink-muted">Public transport</dt>
-              <dd className="mt-1 text-2xl font-semibold text-ink">
-                {formatMinutes(travel.transitMinutes)}
-              </dd>
-            </div>
-            <div className="rounded-lg bg-surface-subtle p-3">
-              <dt className="text-xs text-ink-muted">Driving</dt>
-              <dd className="mt-1 text-2xl font-semibold text-ink">
-                {formatMinutes(travel.driveMinutes)}
-              </dd>
-              {travel.driveMinutes !== null &&
-              travel.driveMinutesNoTraffic !== null ? (
-                <dd className="mt-0.5 text-xs text-ink-muted">
-                  {formatMinutes(travel.driveMinutesNoTraffic)} without traffic
-                </dd>
-              ) : null}
-            </div>
-          </dl>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <TravelTile
+              label="Public transport"
+              minutes={travel.transitMinutes}
+              href={googleMapsDirectionsUrl(
+                location,
+                "transit",
+                travel.departureTime,
+              )}
+            />
+            <TravelTile
+              label="Driving"
+              minutes={travel.driveMinutes}
+              note={
+                travel.driveMinutesNoTraffic !== null
+                  ? `${formatMinutes(travel.driveMinutesNoTraffic)} without traffic`
+                  : undefined
+              }
+              href={googleMapsDirectionsUrl(
+                location,
+                "drive",
+                travel.departureTime,
+              )}
+            />
+          </div>
           <p className="mt-3 text-sm text-ink-soft">
             Leaving 8 am on a weekday, with typical traffic.{" "}
             {formatDistance(travel.distanceMeters)} in a straight line to Town

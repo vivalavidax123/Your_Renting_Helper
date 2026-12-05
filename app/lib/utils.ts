@@ -249,3 +249,50 @@ export function splitWidthForKey(
       return null;
   }
 }
+
+// Seconds since 1970 for the Melbourne wall-clock time of `value`, written as
+// if it were UTC. Google Maps directions links store their departure time this
+// way (08:00 local is "08:00 UTC"), so daylight saving needs no extra rule.
+function melbourneWallClockSeconds(value: Date) {
+  const parts = new Intl.DateTimeFormat("en-AU", {
+    timeZone: "Australia/Melbourne",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(value);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((entry) => entry.type === type)?.value);
+
+  return (
+    Date.UTC(
+      part("year"),
+      part("month") - 1,
+      part("day"),
+      part("hour"),
+      part("minute"),
+    ) / 1000
+  );
+}
+
+// Opens Google Maps directions to Melbourne Town Hall, leaving at the same
+// time the card's travel times were calculated for. The official Maps URLs
+// format (api=1) has no departure time, so this uses the path and `data=`
+// format the Google Maps website itself uses. It is undocumented: if Google
+// changes it, the link still opens the same route, just leaving now.
+export function googleMapsDirectionsUrl(
+  origin: { latitude: number; longitude: number },
+  mode: "transit" | "drive",
+  departureTime: string,
+) {
+  const destination = encodeURIComponent(
+    "Melbourne Town Hall, Melbourne VIC 3000",
+  );
+  const seconds = melbourneWallClockSeconds(new Date(departureTime));
+  // !6e0 = "depart at", !8j = the time, !3e = travel mode (0 drive, 3 transit).
+  const modeCode = mode === "transit" ? 3 : 0;
+
+  return `https://www.google.com/maps/dir/${origin.latitude},${origin.longitude}/${destination}/data=!4m6!4m5!2m3!6e0!7e2!8j${seconds}!3e${modeCode}`;
+}

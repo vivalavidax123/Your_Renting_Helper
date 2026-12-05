@@ -185,6 +185,7 @@ export async function getCbdTravel(
     melbourneCbd,
   );
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  const departureTime = getNextTypicalDeparture();
 
   if (!apiKey) {
     // The key name goes to the server log only; visitors get a plain message.
@@ -194,11 +195,11 @@ export async function getCbdTravel(
       driveMinutes: null,
       driveMinutesNoTraffic: null,
       transitMinutes: null,
+      departureTime: departureTime.toISOString(),
       warning: "Travel times are unavailable right now.",
     };
   }
 
-  const departureTime = getNextTypicalDeparture();
   const [drive, transit] = await Promise.allSettled([
     fetchDrivingMinutes(apiKey, latitude, longitude, departureTime),
     fetchTransitMinutes(apiKey, latitude, longitude, departureTime),
@@ -228,6 +229,7 @@ export async function getCbdTravel(
     driveMinutes,
     driveMinutesNoTraffic: driveTimes?.noTraffic ?? null,
     transitMinutes,
+    departureTime: departureTime.toISOString(),
     warning,
   };
 }

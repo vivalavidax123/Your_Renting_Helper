@@ -7,6 +7,7 @@ import {
   formatDepartureTime,
   formatEvidenceDate,
   formatDistance,
+  googleMapsDirectionsUrl,
   normalizeStationName,
   normalizeText,
   parseLatLng,
@@ -226,5 +227,34 @@ describe("splitWidthForKey", () => {
     expect(splitWidthForKey("End", false, 800, 1600)).toBe(1120);
     expect(splitWidthForKey("Enter", false, 800, 1600)).toBe("reset");
     expect(splitWidthForKey("a", false, 800, 1600)).toBeNull();
+  });
+});
+
+describe("googleMapsDirectionsUrl", () => {
+  const boxHill = { latitude: -37.8189, longitude: 145.1219 };
+
+  it("leaves at 8 am Melbourne daylight time, written as wall-clock seconds", () => {
+    // 08:00 AEDT on Tue 8 Dec 2026 is 21:00 UTC the day before.
+    const url = googleMapsDirectionsUrl(
+      boxHill,
+      "transit",
+      "2026-12-07T21:00:00.000Z",
+    );
+    const eightAmAsUtc = Date.UTC(2026, 11, 8, 8) / 1000;
+
+    expect(url).toBe(
+      `https://www.google.com/maps/dir/-37.8189,145.1219/Melbourne%20Town%20Hall%2C%20Melbourne%20VIC%203000/data=!4m6!4m5!2m3!6e0!7e2!8j${eightAmAsUtc}!3e3`,
+    );
+  });
+
+  it("leaves at 8 am Melbourne standard time and sets driving mode", () => {
+    // 08:00 AEST on Tue 11 Aug 2026 is 22:00 UTC the day before.
+    const url = googleMapsDirectionsUrl(
+      boxHill,
+      "drive",
+      "2026-08-10T22:00:00.000Z",
+    );
+
+    expect(url).toContain(`!8j${Date.UTC(2026, 7, 11, 8) / 1000}!3e0`);
   });
 });

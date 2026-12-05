@@ -24,6 +24,8 @@ export type CbdTravel = {
   driveMinutes: number | null;
   driveMinutesNoTraffic: number | null;
   transitMinutes: number | null;
+  // The weekday 8 am departure (ISO, UTC) both times were calculated for.
+  departureTime: string;
   warning: string | null;
 };
 
