@@ -58,7 +58,7 @@ The product direction remains amenities-first. Scores are compact summaries; nea
 - Optional Transitland bus-stop, route, destination, and departure enrichment.
 - Derived walkability, transit, density, convenience, and car-reliance indicators, shown as a tile grid below the nearby amenities list (above compare) and also fed to the AI analyst context.
 - A "More about this location" card, placed after the location indicators and above compare, with three on-demand sections (commute, community rent, terrain). Each one mounts and fetches only when first opened, because commute and terrain call paid provider APIs on every request. An opened card can be hidden again; hiding uses CSS rather than unmounting, so reopening repeats no paid request and keeps the rent form's input. Each leads with its answer, keeps data sources visible, and folds method notes into a collapsed "How this is measured" section.
-- Direct distance, rounded Geoapify driving time, and usual weekday 8am public-transport time to Melbourne CBD.
+- Direct distance plus Google weekday 8am driving time (typical traffic, with the no-traffic time alongside) and public-transport time to Melbourne CBD.
 - Terrain card measuring how hilly the land within 1.5 km is, from Google Elevation samples. It is shown as separate evidence and does not change any score.
 - Radius-based community median rent estimates for matching property type and bedroom count.
 - Authenticated rent reporting with one updatable report per user/location/property combination.
@@ -120,7 +120,7 @@ Versions are taken from the current package manifest and deployment files.
 | Authentication       | Better Auth 1.6.23 with Prisma adapter                          |
 | Maps and places      | Google Maps JavaScript API, Places API (New), and Geocoding API |
 | Transport enrichment | Transitland v2 REST API, optional                               |
-| CBD driving estimate | Geoapify Routing API                                            |
+| CBD travel times     | Google Routes API (driving with traffic, and transit)           |
 | Analytics            | Vercel Analytics                                                |
 | Tests                | Vitest 4.1.11                                                   |
 | Static checks        | ESLint 9 and TypeScript                                         |
@@ -244,19 +244,24 @@ Profile and preset changes recalculate scores in the browser from the existing p
 | GET /api/locations/[locationId]       | Public                                       | Read stored location metadata, raw groups and timestamp without user history or paid refresh      |
 | POST /api/locations/[locationId]/chat | Signed in                                    | Answer one grounded question about a stored location and selected mobility profile and preset     |
 | POST /api/locations/compare/chat      | Signed in, saved-location ownership required | Answer one grounded comparison question about two saved locations                                 |
-| GET /api/cbd-travel                   | Public                                       | Direct distance, Geoapify driving, and Google public-transport estimates to Melbourne CBD         |
+| GET /api/cbd-travel                   | Public                                       | Direct distance plus Google 8 am driving and public-transport estimates to Melbourne CBD          |
 | GET /api/rent-estimates               | Public                                       | Like-for-like community median rent within an adaptive 1–10 km radius                             |
 | GET /api/terrain                      | Public                                       | Hilliness summary from one Google Elevation request                                               |
 | POST /api/rent-estimates              | Signed in                                    | Create or update the caller's rent report for a location/property combination                     |
 | /api/auth/[...all]                    | Better Auth                                  | Sign-up, sign-in, sign-out, sessions, and OAuth callbacks                                         |
 
-CBD driving calls use the server-only `GEOAPIFY_API_KEY`, request free-flow
-traffic, and round the result to the nearest five minutes. Public transport
-temporarily uses the server-only `GOOGLE_MAPS_API_KEY` and a representative
-weekday at 8:00 am in `Australia/Melbourne`. The browser map key is never used
-for these web-service requests. Route durations are fetched per search and are
-not stored in the database. When a key is missing, the server log names it and
-visitors see only a plain "unavailable" message.
+CBD travel makes two Google Routes `computeRoutes` calls with the server-only
+`GOOGLE_MAPS_API_KEY`, both leaving at a representative weekday 8:00 am in
+`Australia/Melbourne`. Driving uses `TRAFFIC_AWARE_OPTIMAL` and reads
+`duration` (typical traffic) and `staticDuration` (no traffic); transit reads
+`duration`. Results are rounded to the nearest five minutes. If the driving
+call fails there is no fallback estimate, because a no-traffic time would be
+far too low at 8 am. The browser map key is never used for these web-service
+requests. Google's terms do not allow caching route durations, so they are
+fetched per request and not stored in the database. When the key is missing,
+the server log names it and visitors see only a plain "unavailable" message.
+The traffic-aware driving call is billed as a Routes "Pro" request; set a
+daily Routes API quota in Google Cloud Console to cap spend.
 
 Terrain samples 81 points: the address plus every 150 m along eight compass
 lines out to 1.5 km. All points go to the Google Elevation API in one request
@@ -492,8 +497,7 @@ Application variables:
 | Variable                 | Required                   | Exposure and purpose                                                                               |
 | ------------------------ | -------------------------- | -------------------------------------------------------------------------------------------------- |
 | DATABASE_URL             | Yes                        | Server-only PostgreSQL connection                                                                  |
-| GOOGLE_MAPS_API_KEY      | Yes                        | Server-only autocomplete, geocoding, place retrieval, elevation, and temporary transit routing     |
-| GEOAPIFY_API_KEY         | Yes                        | Server-only indicative driving time to Melbourne CBD                                               |
+| GOOGLE_MAPS_API_KEY      | Yes                        | Server-only autocomplete, geocoding, place retrieval, elevation, and CBD driving/transit routing   |
 | OPENAI_API_KEY           | For AI analyst             | Server-only OpenAI credential used by the grounded location chat                                   |
 | OPENAI_MODEL             | For AI analyst             | Server-only model selected by the environment; the tracked Docker example defaults to `gpt-6-luna` |
 | NEXT_PUBLIC_MAPS_API_KEY | For live map               | Browser-visible Maps JavaScript key                                                                |
@@ -608,7 +612,7 @@ The tests mock provider, auth, or database dependencies where appropriate. CI do
 
 ### Reliability and operations
 
-- No application-level rate limiting on provider-backed search, CBD, AI analyst, or authenticated rent-contribution routes. Analyst tool calls also spend Geoapify and Google quota when the model decides to check CBD travel or terrain.
+- No application-level rate limiting on provider-backed search, CBD, AI analyst, or authenticated rent-contribution routes. Analyst tool calls also spend Google quota when the model decides to check CBD travel or terrain.
 - /api/cbd-travel and /api/terrain prevent response caching and call their providers on every request, creating a quota and cost-exposure risk. Terrain never changes, so it is a good candidate for storage if usage grows.
 - No structured logging, monitoring dashboard, tracing, or error-tracking integration.
 - A database outage silently falls back to live Google calls and can increase quota usage.

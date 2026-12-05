@@ -30,7 +30,7 @@ export function createLocationTools(
     {
       name: "get_cbd_travel",
       description:
-        "Travel from this location to Melbourne CBD (Melbourne Town Hall): straight-line distance, driving time, and public transport time for a weekday 8:00 am departure. Times are rounded to the nearest 5 minutes; null means that time is unavailable.",
+        "Travel from this location to Melbourne CBD (Melbourne Town Hall) leaving at 8:00 am on a weekday: straight-line distance, driving time with typical morning traffic (driveMinutes), the same drive with no traffic (driveMinutesNoTraffic), and public transport time. Times are rounded to the nearest 5 minutes; null means that time is unavailable.",
       parameters: noParameters,
       label: "travel to Melbourne CBD",
       async run() {
@@ -38,10 +38,11 @@ export function createLocationTools(
 
         return {
           destination: "Melbourne CBD (Melbourne Town Hall)",
+          departure: "weekday 8:00 am",
           straightLineDistanceMeters: travel.distanceMeters,
           driveMinutes: travel.driveMinutes,
+          driveMinutesNoTraffic: travel.driveMinutesNoTraffic,
           transitMinutes: travel.transitMinutes,
-          transitDeparture: "weekday 8:00 am",
           note: travel.warning,
         };
       },

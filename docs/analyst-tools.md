@@ -10,11 +10,11 @@ answer. Questions the stored data already answers call no tools.
 Defined in `app/lib/services/analystTools.ts`. Each wraps a service the site
 already uses for the "More about this location" cards.
 
-| Tool                | Arguments                                     | Wraps                                                                    | Cost                     |
-| ------------------- | --------------------------------------------- | ------------------------------------------------------------------------ | ------------------------ |
-| `get_cbd_travel`    | none                                          | `getCbdTravel`: straight-line distance, drive time, weekday 8 am transit | Geoapify + Google Routes |
-| `get_terrain`       | none                                          | `getTerrainSummary`: level, average and steepest grade, height range     | Google Elevation         |
-| `get_rent_estimate` | `propertyType`, `bedrooms` (0-10, as the API) | `getRentalEstimate`: community median weekly rent                        | Database only            |
+| Tool                | Arguments                                     | Wraps                                                                                             | Cost             |
+| ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------- |
+| `get_cbd_travel`    | none                                          | `getCbdTravel`: straight-line distance, weekday 8 am drive (with and without traffic) and transit | Google Routes    |
+| `get_terrain`       | none                                          | `getTerrainSummary`: level, average and steepest grade, height range                              | Google Elevation |
+| `get_rent_estimate` | `propertyType`, `bedrooms` (0-10, as the API) | `getRentalEstimate`: community median weekly rent                                                 | Database only    |
 
 `createLocationTools(latitude, longitude)` builds them for one location. The
 coordinates come from the stored location, not from the request or the model,

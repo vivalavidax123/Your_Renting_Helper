@@ -35,7 +35,7 @@ Your Renting Helper is a personal web prototype for comparing how convenient a r
 
 ## Current Scope
 
-This is a working prototype, not an official property rating or valuation service. Amenity distances are straight-line estimates; CBD driving uses a rounded Geoapify estimate, while public transport currently uses a Google timetable estimate. Both can vary from an actual trip. The car-owner profile uses the same priorities as the no-car profile with more tolerance for distance, so it cannot lower the displayed category or overall scores.
+This is a working prototype, not an official property rating or valuation service. Amenity distances are straight-line estimates; CBD driving and public-transport times are rounded Google estimates for a weekday 8 am departure, with typical traffic for driving. Both can vary from an actual trip. The car-owner profile uses the same priorities as the no-car profile with more tolerance for distance, so it cannot lower the displayed category or overall scores.
 
 Community rent figures are user-reported evidence, not scraped market data or an official valuation. AI questions require sign-in and are screened for harmful or unrelated content. Answers are grounded in the score, nearby amenities, derived indicators, and the app's own CBD-travel, terrain, and rent lookups; they do not perform web research. Population, school, safety, and planning datasets are not currently included.
 

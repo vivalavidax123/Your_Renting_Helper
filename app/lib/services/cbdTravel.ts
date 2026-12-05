@@ -9,17 +9,10 @@ const melbourneCbd = {
   longitude: 144.9632,
 };
 
-type GeoapifyRoutingResponse = {
-  results?: Array<{
-    time?: number;
-  }>;
-  error?: string;
-  message?: string;
-};
-
 type GoogleRoutesResponse = {
   routes?: Array<{
     duration?: string;
+    staticDuration?: string;
   }>;
   error?: { message?: string };
 };
@@ -34,20 +27,13 @@ function durationToNearestFiveMinutes(value: string | undefined) {
   return Math.max(5, Math.round(Number(seconds) / (5 * 60)) * 5);
 }
 
-function secondsToNearestFiveMinutes(value: number | undefined) {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    return null;
-  }
-
-  return Math.max(5, Math.round(value / (5 * 60)) * 5);
-}
-
 const melbourneTimeZone = "Australia/Melbourne";
 
-// Tuesday avoids the different service patterns commonly seen on weekends.
+// Tuesday avoids the different timetables and traffic seen on weekends, and
+// 08:00 is a typical morning-peak departure for both driving and transit.
 // Work in Melbourne calendar parts first, then convert that local 08:00 to
 // UTC so daylight-saving time is handled correctly by the Routes request.
-export function getNextTypicalTransitDeparture(now = new Date()) {
+export function getNextTypicalDeparture(now = new Date()) {
   const localParts = new Intl.DateTimeFormat("en-AU", {
     timeZone: melbourneTimeZone,
     year: "numeric",
@@ -101,50 +87,21 @@ export function getNextTypicalTransitDeparture(now = new Date()) {
   return new Date(localEightAsUtc - offsetMinutes * 60 * 1000);
 }
 
-async function fetchDrivingMinutes({
+// Both travel modes use the same Google Routes endpoint; only the request
+// body and the response fields differ. The field mask asks Google for just
+// those fields, which keeps responses small and avoids higher billing tiers.
+async function requestGoogleRoute({
   apiKey,
   latitude,
   longitude,
+  fieldMask,
+  body,
 }: {
   apiKey: string;
   latitude: number;
   longitude: number;
-}) {
-  const url = new URL("https://api.geoapify.com/v1/routing");
-  url.searchParams.set(
-    "waypoints",
-    `${latitude},${longitude}|${melbourneCbd.latitude},${melbourneCbd.longitude}`,
-  );
-  url.searchParams.set("mode", "drive");
-  url.searchParams.set("traffic", "free_flow");
-  url.searchParams.set("format", "json");
-  url.searchParams.set("apiKey", apiKey);
-
-  const response = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(8000),
-  });
-  const data = (await response.json()) as GeoapifyRoutingResponse;
-
-  if (!response.ok) {
-    throw new Error(
-      data.message ?? data.error ?? "Geoapify routing request failed.",
-    );
-  }
-
-  return secondsToNearestFiveMinutes(data.results?.[0]?.time);
-}
-
-async function fetchTransitMinutes({
-  apiKey,
-  latitude,
-  longitude,
-  departureTime,
-}: {
-  apiKey: string;
-  latitude: number;
-  longitude: number;
-  departureTime: Date;
+  fieldMask: string;
+  body: Record<string, unknown>;
 }) {
   const response = await fetch(
     "https://routes.googleapis.com/directions/v2:computeRoutes",
@@ -153,13 +110,12 @@ async function fetchTransitMinutes({
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": apiKey,
-        "X-Goog-FieldMask": "routes.duration",
+        "X-Goog-FieldMask": fieldMask,
       },
       body: JSON.stringify({
         origin: { location: { latLng: { latitude, longitude } } },
         destination: { location: { latLng: melbourneCbd } },
-        travelMode: "TRANSIT",
-        departureTime: departureTime.toISOString(),
+        ...body,
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
@@ -171,7 +127,53 @@ async function fetchTransitMinutes({
     throw new Error(data.error?.message ?? "Google Routes request failed.");
   }
 
-  return durationToNearestFiveMinutes(data.routes?.[0]?.duration);
+  return data.routes?.[0];
+}
+
+async function fetchDrivingMinutes(
+  apiKey: string,
+  latitude: number,
+  longitude: number,
+  departureTime: Date,
+) {
+  // TRAFFIC_AWARE_OPTIMAL uses Google's typical traffic for the departure
+  // time. staticDuration is the same route without traffic.
+  const route = await requestGoogleRoute({
+    apiKey,
+    latitude,
+    longitude,
+    fieldMask: "routes.duration,routes.staticDuration",
+    body: {
+      travelMode: "DRIVE",
+      routingPreference: "TRAFFIC_AWARE_OPTIMAL",
+      departureTime: departureTime.toISOString(),
+    },
+  });
+
+  return {
+    withTraffic: durationToNearestFiveMinutes(route?.duration),
+    noTraffic: durationToNearestFiveMinutes(route?.staticDuration),
+  };
+}
+
+async function fetchTransitMinutes(
+  apiKey: string,
+  latitude: number,
+  longitude: number,
+  departureTime: Date,
+) {
+  const route = await requestGoogleRoute({
+    apiKey,
+    latitude,
+    longitude,
+    fieldMask: "routes.duration",
+    body: {
+      travelMode: "TRANSIT",
+      departureTime: departureTime.toISOString(),
+    },
+  });
+
+  return durationToNearestFiveMinutes(route?.duration);
 }
 
 export async function getCbdTravel(
@@ -182,27 +184,27 @@ export async function getCbdTravel(
     { latitude, longitude },
     melbourneCbd,
   );
-  const geoapifyApiKey = process.env.GEOAPIFY_API_KEY;
-  const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY;
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
 
+  if (!apiKey) {
+    // The key name goes to the server log only; visitors get a plain message.
+    console.error("CBD travel times need GOOGLE_MAPS_API_KEY.");
+    return {
+      distanceMeters,
+      driveMinutes: null,
+      driveMinutesNoTraffic: null,
+      transitMinutes: null,
+      warning: "Travel times are unavailable right now.",
+    };
+  }
+
+  const departureTime = getNextTypicalDeparture();
   const [drive, transit] = await Promise.allSettled([
-    geoapifyApiKey
-      ? fetchDrivingMinutes({
-          apiKey: geoapifyApiKey,
-          latitude,
-          longitude,
-        })
-      : Promise.resolve(null),
-    googleMapsApiKey
-      ? fetchTransitMinutes({
-          apiKey: googleMapsApiKey,
-          latitude,
-          longitude,
-          departureTime: getNextTypicalTransitDeparture(),
-        })
-      : Promise.resolve(null),
+    fetchDrivingMinutes(apiKey, latitude, longitude, departureTime),
+    fetchTransitMinutes(apiKey, latitude, longitude, departureTime),
   ]);
-  const driveMinutes = drive.status === "fulfilled" ? drive.value : null;
+  const driveTimes = drive.status === "fulfilled" ? drive.value : null;
+  const driveMinutes = driveTimes?.withTraffic ?? null;
   const transitMinutes = transit.status === "fulfilled" ? transit.value : null;
 
   if (drive.status === "rejected") {
@@ -213,15 +215,7 @@ export async function getCbdTravel(
     console.error("CBD transit route failed:", transit.reason);
   }
 
-  const missingKeys = [
-    !geoapifyApiKey ? "GEOAPIFY_API_KEY for driving" : null,
-    !googleMapsApiKey ? "GOOGLE_MAPS_API_KEY for public transport" : null,
-  ].filter((value): value is string => value !== null);
-  if (missingKeys.length > 0) {
-    console.error(`CBD travel times need ${missingKeys.join(" and ")}.`);
-  }
-
-  // Key names go to the server log only; visitors get a plain message.
+  // No fallback to a no-traffic estimate: at 8 am it would be far too low.
   const warning =
     driveMinutes === null && transitMinutes === null
       ? "Travel times are unavailable right now."
@@ -232,6 +226,7 @@ export async function getCbdTravel(
   return {
     distanceMeters,
     driveMinutes,
+    driveMinutesNoTraffic: driveTimes?.noTraffic ?? null,
     transitMinutes,
     warning,
   };
