@@ -8,11 +8,15 @@ const circumference = 2 * Math.PI * radius;
 export function ScoreRing({
   score,
   loading = false,
+  compact = false,
   className = "size-28",
   name = "Overall score",
 }: {
   score: number | null;
   loading?: boolean;
+  // Compact rings omit the "/100" sublabel and centre a larger numeral so
+  // smaller rings (56-64px) stay crisp and readable.
+  compact?: boolean;
   className?: string;
   // What the number is, for screen readers ("Overall score", "Groceries").
   name?: string;
@@ -23,6 +27,7 @@ export function ScoreRing({
     : score === null || band === null
       ? "No score yet"
       : `${name} ${score} out of 100, ${band.label}`;
+  const strokeWidth = compact ? 11 : 10;
 
   return (
     <svg
@@ -36,7 +41,7 @@ export function ScoreRing({
         cy="60"
         r={radius}
         fill="none"
-        strokeWidth="10"
+        strokeWidth={strokeWidth}
         className="stroke-score-track"
       />
       {loading ? (
@@ -45,7 +50,7 @@ export function ScoreRing({
           cy="60"
           r={radius}
           fill="none"
-          strokeWidth="10"
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={`${circumference * 0.25} ${circumference}`}
           className="origin-center stroke-accent motion-safe:animate-spin"
@@ -56,7 +61,7 @@ export function ScoreRing({
           cy="60"
           r={radius}
           fill="none"
-          strokeWidth="10"
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - score / 100)}
@@ -66,20 +71,22 @@ export function ScoreRing({
       ) : null}
       <text
         x="60"
-        y="64"
+        y={compact ? "73" : "64"}
         textAnchor="middle"
-        className="fill-ink text-[34px] font-bold tabular-nums"
+        className={`fill-ink font-bold tabular-nums ${compact ? "text-[40px]" : "text-[34px]"}`}
       >
         {loading ? "…" : (score ?? "--")}
       </text>
-      <text
-        x="60"
-        y="84"
-        textAnchor="middle"
-        className="fill-ink-muted text-xs"
-      >
-        /100
-      </text>
+      {compact ? null : (
+        <text
+          x="60"
+          y="84"
+          textAnchor="middle"
+          className="fill-ink-muted text-xs"
+        >
+          /100
+        </text>
+      )}
     </svg>
   );
 }

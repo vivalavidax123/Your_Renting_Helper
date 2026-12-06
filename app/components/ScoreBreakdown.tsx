@@ -2,17 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { categoryColor } from "@/app/lib/categories";
+import { categoryColor, type WeightProfile } from "@/app/lib/categories";
 import type { CategoryScore, PlaceGroup, RequestState } from "@/app/lib/types";
-import { formatDistance } from "@/app/lib/utils";
-import { CategoryTile } from "./icons";
+import {
+  estimateWalkMinutes,
+  formatDistance,
+  scoreBand,
+  scoreBandClasses,
+} from "@/app/lib/utils";
+import { CategoryTile, ChevronDownIcon, CloseIcon } from "./icons";
 
 type ScoreBreakdownProps = {
   placesState: RequestState;
   categoryScores: CategoryScore[];
   placeGroups: PlaceGroup[];
+  profile: WeightProfile;
   onSelectPlace: (placeId: string) => void;
   onShowCategory: (categoryId: string) => void;
+  onViewPlaces: (categoryId: string) => void;
 };
 
 const pillarParts = [
@@ -28,6 +35,32 @@ const detailPanelId = "category-detail-panel";
 // divider changes), not the window's.
 const gridClass = "grid grid-cols-2 gap-2 @xl:grid-cols-4";
 
+// Places each pair of cards on an odd CSS grid order so the expanded detail
+// panel can slot cleanly right underneath whichever row was clicked — on both
+// the 2-column narrow layout and the 4-column wide layout, with zero JS layout
+// measurements.
+const cardOrderClasses = [
+  "order-1",
+  "order-1",
+  "order-3",
+  "order-3",
+  "order-5",
+  "order-5",
+  "order-7",
+  "order-7",
+] as const;
+
+const detailOrderClasses = [
+  "order-2 @xl:order-4",
+  "order-2 @xl:order-4",
+  "order-4",
+  "order-4",
+  "order-6 @xl:order-8",
+  "order-6 @xl:order-8",
+  "order-8",
+  "order-8",
+] as const;
+
 function closestPlace(group: PlaceGroup | undefined) {
   if (!group || group.places.length === 0) {
     return null;
@@ -38,87 +71,146 @@ function closestPlace(group: PlaceGroup | undefined) {
   );
 }
 
-// The look of one category card: icon, score, coloured bar and the nearby
-// line. Exported so the home page's example result uses the same card and
-// cannot drift from the real one.
-export function CategoryCardFace({ category }: { category: CategoryScore }) {
-  const color = categoryCardColor(category);
+function scoreBarClass(category: CategoryScore) {
+  return category.weight === 0
+    ? "bg-ink-faint"
+    : scoreBandClasses[scoreBand(category.score).band].bg;
+}
+
+function formatProximityMeta(
+  category: CategoryScore,
+  showWalkTime: boolean,
+): string {
+  if (category.closestDistanceMeters === null) {
+    return `${category.count} nearby · no match`;
+  }
+
+  const distance = showWalkTime
+    ? `~${estimateWalkMinutes(category.closestDistanceMeters)}m walk`
+    : `closest ${formatDistance(category.closestDistanceMeters)}`;
+
+  return `${category.count} nearby · ${distance}`;
+}
+
+// The look of one category card: tinted icon, aligned title, score + weight
+// pill, semantic score bar, and proximity line. Exported so the home page's
+// example result uses the same card and cannot drift from the real one.
+export function CategoryCardFace({
+  category,
+  interactive = false,
+  selected = false,
+  showWalkTime = true,
+}: {
+  category: CategoryScore;
+  interactive?: boolean;
+  selected?: boolean;
+  showWalkTime?: boolean;
+}) {
+  const muted = category.weight === 0;
 
   return (
     <>
-      <span className="flex items-center gap-2">
-        <CategoryTile
-          categoryId={category.id}
-          color={categoryColor(category.id)}
-        />
-        <span className="min-w-0 text-xs font-medium leading-tight text-ink-soft">
-          {category.label}
+      <span className="flex min-h-9 items-start justify-between gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={muted ? "opacity-75" : ""}>
+            <CategoryTile
+              categoryId={category.id}
+              color={categoryColor(category.id)}
+            />
+          </span>
+          <span
+            className={`min-w-0 text-xs font-medium leading-snug ${
+              muted ? "text-ink-muted" : "text-ink"
+            }`}
+          >
+            {category.label}
+          </span>
+        </span>
+        {interactive ? (
+          <ChevronDownIcon
+            className={`mt-0.5 size-3.5 text-ink-faint transition-transform duration-200 group-hover:text-ink-soft ${
+              selected ? "rotate-180 text-ink" : ""
+            }`}
+          />
+        ) : null}
+      </span>
+
+      <span className="mt-auto flex items-baseline justify-between gap-2 pt-2.5">
+        <span
+          className={`text-2xl font-semibold tabular-nums ${
+            muted ? "text-ink-muted" : "text-ink"
+          }`}
+        >
+          {category.score}
+        </span>
+        <span className="shrink-0 rounded-full bg-surface-raised px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-muted">
+          {muted ? "Not counted" : `${category.weight}%`}
         </span>
       </span>
-      <span className="mt-2.5 text-2xl font-semibold tabular-nums text-ink">
-        {category.score}
-        <span className="text-xs font-normal text-ink-muted"> /100</span>
-      </span>
+
       <span
         aria-hidden="true"
-        className="mt-2 h-1.5 overflow-hidden rounded-full bg-score-track"
+        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-score-track"
       >
         <span
-          className="block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500"
-          style={{ width: `${category.score}%`, backgroundColor: color }}
+          className={`block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500 ${scoreBarClass(category)}`}
+          style={{ width: `${category.score}%` }}
         />
       </span>
-      <span className="mt-2 text-xs text-ink-muted">
-        {category.count} nearby ·{" "}
-        {category.closestDistanceMeters === null
-          ? "no match"
-          : formatDistance(category.closestDistanceMeters)}
-      </span>
-      <span className="mt-0.5 text-[11px] text-ink-muted">
-        {category.weight === 0
-          ? "Not counted in overall"
-          : `${category.weight}% of overall`}
+
+      <span className="mt-2 text-xs tabular-nums text-ink-muted">
+        {formatProximityMeta(category, showWalkTime)}
       </span>
     </>
   );
 }
 
-// Card frame shared by the clickable result card and the static example:
-// the top border carries the category colour.
+// Calm neutral card frame shared by the clickable result card and the static
+// home-page example: category colour stays on the icon tile and selected ring.
 export const categoryCardClass =
-  "flex h-full w-full flex-col rounded-lg border border-t-[3px] border-line bg-surface-subtle p-3 text-left";
-
-export function categoryCardColor(category: CategoryScore) {
-  return category.weight === 0 ? "#94a3b8" : categoryColor(category.id);
-}
+  "flex h-full w-full flex-col rounded-lg border border-line bg-surface-subtle p-3 text-left";
 
 function CategoryCard({
   category,
+  orderClass,
   selected,
+  showWalkTime,
   onSelect,
 }: {
   category: CategoryScore;
+  orderClass: string;
   selected: boolean;
+  showWalkTime: boolean;
   onSelect: () => void;
 }) {
-  const color = categoryCardColor(category);
+  const accent = categoryColor(category.id);
+  const muted = category.weight === 0;
 
   return (
-    <li className={category.weight === 0 ? "opacity-55" : ""}>
+    <li className={orderClass}>
       <button
         type="button"
         aria-expanded={selected}
         aria-controls={detailPanelId}
         onClick={onSelect}
-        // The selected card also gets a ring in its colour so it reads as
-        // the open one.
-        className={`focus-ring ${categoryCardClass} transition hover:bg-hover`}
-        style={{
-          borderTopColor: color,
-          boxShadow: selected ? `0 0 0 2px ${color}` : undefined,
-        }}
+        className={`group focus-ring ${categoryCardClass} transition hover:bg-hover ${
+          muted ? "border-dashed" : ""
+        }`}
+        style={
+          selected
+            ? {
+                borderColor: accent,
+                boxShadow: `0 0 0 1.5px ${accent}`,
+              }
+            : undefined
+        }
       >
-        <CategoryCardFace category={category} />
+        <CategoryCardFace
+          category={category}
+          interactive
+          selected={selected}
+          showWalkTime={showWalkTime}
+        />
       </button>
     </li>
   );
@@ -129,67 +221,106 @@ function CategoryDetail({
   group,
   onSelectPlace,
   onShowCategory,
+  onViewPlaces,
+  onClose,
 }: {
   category: CategoryScore;
   group: PlaceGroup | undefined;
   onSelectPlace: (placeId: string) => void;
   onShowCategory: (categoryId: string) => void;
+  onViewPlaces?: (categoryId: string) => void;
+  onClose?: () => void;
 }) {
-  const color = categoryColor(category.id);
+  const accent = categoryColor(category.id);
+  const band = scoreBand(category.score);
+  const barClass = scoreBarClass(category);
   const closest = closestPlace(group);
   const pillars = category.pillars;
 
   return (
     <div
-      className="rounded-lg border-l-[3px] bg-surface-subtle px-3 py-3 text-xs leading-5 text-ink-soft"
-      style={{ borderLeftColor: color }}
+      className="rounded-lg border border-line border-l-[3px] bg-surface-subtle px-3.5 py-3 text-xs leading-5 text-ink-soft"
+      style={{ borderLeftColor: accent }}
     >
-      <p className="text-sm font-semibold text-ink">
-        {category.label}{" "}
-        <span className="font-normal tabular-nums text-ink-muted">
-          {category.score}/100
-        </span>
-      </p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+          <span>{category.label}</span>
+          <span className="font-normal tabular-nums text-ink-muted">
+            {category.score}/100
+          </span>
+          <span
+            className={`text-xs font-medium ${
+              category.weight === 0
+                ? "text-ink-muted"
+                : scoreBandClasses[band.band].text
+            }`}
+          >
+            · {category.weight === 0 ? "Not counted" : band.label}
+          </span>
+        </p>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={`Close ${category.label} breakdown`}
+            className="focus-ring -mr-1 -mt-1 rounded-md p-1 text-ink-muted transition hover:bg-hover hover:text-ink print:hidden"
+          >
+            <CloseIcon className="size-3.5" />
+          </button>
+        ) : null}
+      </div>
+
       {pillars ? (
         <>
-          <div className="mt-2 flex h-2.5 max-w-md gap-0.5 overflow-hidden rounded-full">
+          <div className="mt-2.5 flex h-2.5 max-w-md gap-1 overflow-hidden rounded-full">
             {pillarParts.map((part) => (
               <span
                 key={part.key}
-                className="bg-score-track"
+                className="overflow-hidden rounded-xs bg-score-track"
                 style={{ width: `${part.max}%` }}
               >
                 <span
-                  className={`block h-full ${part.shade}`}
+                  className={`block h-full ${barClass} ${part.shade}`}
                   style={{
                     width: `${(pillars[part.key] / part.max) * 100}%`,
-                    backgroundColor: color,
                   }}
                 />
               </span>
             ))}
           </div>
-          <p className="mt-1.5 flex flex-wrap gap-x-4 tabular-nums">
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 tabular-nums text-ink">
             {pillarParts.map((part) => (
-              <span key={part.key}>
-                {part.label} {pillars[part.key]}/{part.max}
+              <span key={part.key} className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={`inline-block size-2 rounded-full ${barClass} ${part.shade}`}
+                />
+                <span>
+                  {part.label}{" "}
+                  <strong className="font-semibold">{pillars[part.key]}</strong>
+                  <span className="text-ink-muted">/{part.max}</span>
+                </span>
               </span>
             ))}
           </p>
         </>
       ) : null}
+
       <p className="mt-2">{category.explanation}</p>
+
       {closest ? (
-        <p className="mt-1 print:hidden">
-          Closest:{" "}
-          <button
-            type="button"
-            onClick={() => onSelectPlace(closest.id)}
-            className="focus-ring rounded font-medium text-accent underline underline-offset-2 hover:text-accent-hover"
-          >
-            {closest.name}, {formatDistance(closest.distanceMeters)}
-          </button>
-          {" · "}
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 print:hidden">
+          <span>
+            Closest:{" "}
+            <button
+              type="button"
+              onClick={() => onSelectPlace(closest.id)}
+              className="focus-ring rounded font-medium text-accent underline underline-offset-2 hover:text-accent-hover"
+            >
+              {closest.name}, {formatDistance(closest.distanceMeters)}
+            </button>
+          </span>
+          <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={() => onShowCategory(category.id)}
@@ -197,8 +328,21 @@ function CategoryDetail({
           >
             Show these on the map
           </button>
+          {onViewPlaces && category.count > 0 ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => onViewPlaces(category.id)}
+                className="focus-ring rounded font-medium text-accent underline underline-offset-2 hover:text-accent-hover"
+              >
+                View all {category.count} places
+              </button>
+            </>
+          ) : null}
         </p>
       ) : null}
+
       <p className="mt-2 text-[11px] text-ink-muted">
         Distances are straight-line estimates.{" "}
         <Link
@@ -237,8 +381,10 @@ export function ScoreBreakdown({
   placesState,
   categoryScores,
   placeGroups,
+  profile,
   onSelectPlace,
   onShowCategory,
+  onViewPlaces,
 }: ScoreBreakdownProps) {
   // One open category at a time. The id stays set while the panel closes so
   // its content does not vanish mid-animation.
@@ -251,12 +397,14 @@ export function ScoreBreakdown({
   }
 
   // Sorted by weight so switching priorities visibly reorders the cards;
-  // zero-weight categories dim and sink to the bottom.
+  // zero-weight categories sink to the bottom with a dashed border.
   const sorted = [...categoryScores].sort((a, b) => b.weight - a.weight);
-  const shown = detail
-    ? sorted.find((category) => category.id === detail.id)
-    : undefined;
+  const shownIndex = detail
+    ? sorted.findIndex((category) => category.id === detail.id)
+    : -1;
+  const shown = shownIndex >= 0 ? sorted[shownIndex] : undefined;
   const open = Boolean(detail?.open && shown);
+  const showWalkTime = profile === "carFree";
 
   function select(categoryId: string) {
     setDetail((current) =>
@@ -266,16 +414,22 @@ export function ScoreBreakdown({
     );
   }
 
+  function closeDetail() {
+    setDetail((current) => (current ? { ...current, open: false } : null));
+  }
+
   function groupFor(categoryId: string) {
     return placeGroups.find((group) => group.id === categoryId);
   }
 
   return (
     <section className="rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold text-ink">Category scores</h2>
         {placesState === "success" ? (
-          <span className="text-xs text-ink-muted">Sorted by weight</span>
+          <span className="text-xs text-ink-muted">
+            Sorted by weight · Click to inspect
+          </span>
         ) : null}
       </div>
 
@@ -291,36 +445,42 @@ export function ScoreBreakdown({
       {placesState === "success" ? (
         <>
           <ul className={gridClass}>
-            {sorted.map((category) => (
+            {sorted.map((category, index) => (
               <CategoryCard
                 key={category.id}
                 category={category}
+                orderClass={cardOrderClasses[index] ?? "order-9"}
                 selected={open && detail?.id === category.id}
+                showWalkTime={showWalkTime}
                 onSelect={() => select(category.id)}
               />
             ))}
-          </ul>
 
-          {/* Animating grid rows from 0fr to 1fr expands to the content
-              height without measuring it in JavaScript. */}
-          <div
-            id={detailPanelId}
-            inert={!open}
-            className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-300 print:hidden ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
-          >
-            <div className="overflow-hidden">
-              {shown ? (
-                <div className="pt-3">
+            {/* Animating grid rows from 0fr to 1fr expands to the content
+                height without measuring it in JavaScript. Placing it inside
+                the grid with CSS order anchors it directly beneath the row
+                that was clicked on both 2-col and 4-col layouts. */}
+            <li
+              id={detailPanelId}
+              inert={!open}
+              className={`col-span-full grid motion-safe:transition-[grid-template-rows] motion-safe:duration-300 print:hidden ${
+                detailOrderClasses[shownIndex] ?? "order-last"
+              } ${open ? "grid-rows-[1fr]" : "-my-1 grid-rows-[0fr]"}`}
+            >
+              <div className="overflow-hidden">
+                {shown ? (
                   <CategoryDetail
                     category={shown}
                     group={groupFor(shown.id)}
                     onSelectPlace={onSelectPlace}
                     onShowCategory={onShowCategory}
+                    onViewPlaces={onViewPlaces}
+                    onClose={closeDetail}
                   />
-                </div>
-              ) : null}
-            </div>
-          </div>
+                ) : null}
+              </div>
+            </li>
+          </ul>
 
           {/* A printed page cannot be tapped, so print every category's
               details under the cards instead. */}

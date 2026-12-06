@@ -197,6 +197,30 @@ export function GridIcon(props: IconProps) {
   );
 }
 
+export function DollarIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3v18M16 7.5a3.5 3.5 0 0 0-3.5-2.5H10a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H9.5A3.5 3.5 0 0 1 6 12.5" />
+    </Icon>
+  );
+}
+
+export function MountainIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m3 19 6.5-11 4.5 7 3-4.5L21 19z" />
+    </Icon>
+  );
+}
+
+export function SparkleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+    </Icon>
+  );
+}
+
 export function SpinnerIcon({ className = "size-4" }: IconProps) {
   return (
     <svg

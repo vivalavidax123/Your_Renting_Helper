@@ -316,6 +316,7 @@ export function ComparePanel({
               >
                 <ScoreRing
                   score={Math.round(side.overallScore)}
+                  compact
                   name={`Location ${sideStyles[index].letter} overall score`}
                   className="size-14 sm:size-16"
                 />

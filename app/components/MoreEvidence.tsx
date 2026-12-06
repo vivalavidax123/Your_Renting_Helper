@@ -5,7 +5,7 @@ import type { GeocodeLocation } from "@/app/lib/types";
 import { CbdTravelCard } from "./CbdTravelCard";
 import { RentalInsights } from "./RentalInsights";
 import { TerrainCard } from "./TerrainCard";
-import { ChevronDownIcon } from "./icons";
+import { ChevronDownIcon, DollarIcon, MountainIcon, TrainIcon } from "./icons";
 
 // Commute and terrain call paid provider APIs on every request, so a card
 // only mounts (and fetches) once the visitor first asks for it. "Hide" then
@@ -15,10 +15,12 @@ import { ChevronDownIcon } from "./icons";
 function OnDemandCard({
   title,
   summary,
+  icon,
   children,
 }: {
   title: string;
   summary: string;
+  icon: ReactNode;
   children: ReactNode;
 }) {
   const [loaded, setLoaded] = useState(false);
@@ -34,8 +36,11 @@ function OnDemandCard({
             setOpen(true);
           }}
           aria-expanded={false}
-          className="focus-ring flex w-full items-center gap-3 rounded-lg bg-surface-subtle px-3 py-3 text-left transition hover:bg-hover"
+          className="focus-ring flex w-full items-center gap-3 rounded-lg border border-line bg-surface-subtle px-3 py-3 text-left transition hover:bg-hover"
         >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-accent">
+            {icon}
+          </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-ink">
               {title}
@@ -87,18 +92,21 @@ export function MoreEvidence({
         <OnDemandCard
           title="Commute to Melbourne CBD"
           summary="Driving and weekday 8am public-transport time"
+          icon={<TrainIcon />}
         >
           <CbdTravelCard location={location} />
         </OnDemandCard>
         <OnDemandCard
           title="Community rent"
           summary="Weekly rents reported by other renters nearby"
+          icon={<DollarIcon />}
         >
           <RentalInsights location={location} canContribute={canContribute} />
         </OnDemandCard>
         <OnDemandCard
           title="Terrain"
           summary="How hilly the land is within 1.5 km"
+          icon={<MountainIcon />}
         >
           <TerrainCard location={location} />
         </OnDemandCard>

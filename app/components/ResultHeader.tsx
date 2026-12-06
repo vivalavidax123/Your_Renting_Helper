@@ -39,8 +39,15 @@ const coverageStyles: Record<
   sparse: { label: "Sparse data", dot: "bg-score-low" },
 };
 
+const locationPrecisionLabels: Record<string, string> = {
+  ROOFTOP: "Exact address match",
+  RANGE_INTERPOLATED: "Street-level match",
+  GEOMETRIC_CENTER: "Area-level match",
+  APPROXIMATE: "Suburb-level match",
+};
+
 const actionButtonClass =
-  "focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink-soft transition hover:bg-surface-raised hover:text-ink";
+  "focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition hover:bg-surface-raised hover:text-ink";
 
 function formatRetrievedDate(fetchedAt: string) {
   const date = new Date(fetchedAt);
@@ -52,6 +59,13 @@ function formatRetrievedDate(fetchedAt: string) {
         month: "short",
         year: "numeric",
       });
+}
+
+function formatLocationPrecision(locationType: string) {
+  return (
+    locationPrecisionLabels[locationType] ??
+    `Matched as ${locationType.toLowerCase().replaceAll("_", " ")}`
+  );
 }
 
 // The location, score and scoring choices come from the shared explore
@@ -88,17 +102,50 @@ export function ResultHeader({
   const retrievedDate = fetchedAt ? formatRetrievedDate(fetchedAt) : null;
   const activeProfile = profileOptions.find((option) => option.id === profile);
 
+  const actions = hasResult ? (
+    <div className="flex shrink-0 items-center gap-1.5 print:hidden">
+      {saved !== null ? (
+        <button
+          type="button"
+          aria-pressed={saved}
+          onClick={onToggleSaved}
+          className={actionButtonClass}
+        >
+          <StarIcon
+            filled={saved}
+            className={`size-3.5 ${saved ? "text-amber-500" : ""}`}
+          />
+          <span className="max-sm:sr-only">{saved ? "Saved" : "Save"}</span>
+        </button>
+      ) : null}
+      <button type="button" onClick={onShare} className={actionButtonClass}>
+        <LinkIcon className="size-3.5" />
+        <span className="max-sm:sr-only">Share</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => window.print()}
+        title="Print or save as PDF"
+        className={`${actionButtonClass} max-sm:hidden`}
+      >
+        <PrinterIcon className="size-3.5" />
+        <span className="sr-only">Print or save as PDF</span>
+      </button>
+    </div>
+  ) : null;
+
   return (
     <section
       id="result-header"
       aria-label="Overall score"
-      className="rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5"
+      className="rounded-xl border border-line bg-surface p-3.5 shadow-sm sm:p-4"
     >
-      <div className="flex items-center gap-4 sm:gap-5">
+      <div className="flex items-center gap-3.5 sm:gap-4">
         <ScoreRing
           score={hasResult ? overallScore : null}
           loading={placesState === "loading"}
-          className="size-22 sm:size-28"
+          compact
+          className="size-14 sm:size-16"
         />
 
         <div className="min-w-0 flex-1">
@@ -109,10 +156,13 @@ export function ResultHeader({
             </div>
           ) : hasResult && location && band ? (
             <>
-              <h2 className="line-clamp-2 text-lg font-semibold leading-snug text-ink">
-                {location.formattedAddress}
-              </h2>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="line-clamp-2 text-base font-semibold leading-snug text-ink sm:text-lg">
+                  {location.formattedAddress}
+                </h2>
+                <div className="hidden sm:block">{actions}</div>
+              </div>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted sm:text-sm">
                 <span
                   className={`font-semibold ${scoreBandClasses[band.band].text}`}
                 >
@@ -124,6 +174,8 @@ export function ResultHeader({
                     ? `Data from ${retrievedDate}`
                     : "Live data just now"}
                 </span>
+                <span aria-hidden="true">·</span>
+                <span>{formatLocationPrecision(location.locationType)}</span>
                 {coverage ? (
                   <button
                     type="button"
@@ -138,17 +190,13 @@ export function ResultHeader({
                   </button>
                 ) : null}
               </p>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Matched as{" "}
-                {location.locationType.toLowerCase().replaceAll("_", " ")}
-              </p>
             </>
           ) : (
             <>
-              <h2 className="text-lg font-semibold text-ink">
+              <h2 className="text-base font-semibold text-ink sm:text-lg">
                 {placesState === "error" ? "No score" : "Search to score"}
               </h2>
-              <p className="mt-1 text-sm text-ink-muted">
+              <p className="mt-0.5 text-sm text-ink-muted">
                 The overall score out of 100 appears here.
               </p>
             </>
@@ -170,7 +218,7 @@ export function ResultHeader({
           : ""}
       </p>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 print:hidden">
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line-soft pt-3 print:hidden">
         <div
           role="group"
           aria-label="Lifestyle profile"
@@ -183,7 +231,7 @@ export function ResultHeader({
               aria-pressed={id === profile}
               disabled={busy}
               onClick={() => changeProfile(id)}
-              className={`focus-ring inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition ${
+              className={`focus-ring inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm transition ${
                 id === profile
                   ? "bg-surface font-medium text-ink shadow-sm"
                   : "text-ink-muted hover:text-ink"
@@ -196,49 +244,14 @@ export function ResultHeader({
             </button>
           ))}
         </div>
-        {/* Before the preset picker so that on phones the actions share the
-            profile row instead of taking a line of their own. */}
-        {hasResult ? (
-          <div className="ml-auto flex gap-2 sm:order-last">
-            {saved !== null ? (
-              <button
-                type="button"
-                aria-pressed={saved}
-                onClick={onToggleSaved}
-                className={actionButtonClass}
-              >
-                <StarIcon
-                  filled={saved}
-                  className={`size-4 ${saved ? "text-amber-500" : ""}`}
-                />
-                <span className="max-sm:sr-only">
-                  {saved ? "Saved" : "Save"}
-                </span>
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={onShare}
-              className={actionButtonClass}
-            >
-              <LinkIcon />
-              <span className="max-sm:sr-only">Share</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className={`${actionButtonClass} max-sm:hidden`}
-            >
-              <PrinterIcon />
-              <span className="sr-only">Print or save as PDF</span>
-            </button>
-          </div>
-        ) : null}
+        {/* On phones, keep Save/Share beside the profile toggle; on sm+ they
+            live beside the address heading above so controls stay on one row. */}
+        <div className="ml-auto sm:hidden">{actions}</div>
         <PresetPicker />
       </div>
 
       {activeProfile ? (
-        <p className="mt-2 text-xs text-ink-muted print:hidden">
+        <p className="mt-1.5 text-xs text-ink-muted print:hidden">
           {activeProfile.description}
         </p>
       ) : null}

@@ -64,6 +64,7 @@ function MapPlaceholder({ message }: { message: string }) {
 export function LocationMap({
   location,
   placeGroups,
+  categoryOrder,
   selectedPlace,
   selectedCategories,
   onToggleCategory,
@@ -72,6 +73,9 @@ export function LocationMap({
 }: {
   location: MapLocation | null;
   placeGroups: PlaceGroup[];
+  // Optional weight-sorted category IDs so chip order matches Category scores
+  // without changing the placeGroups prop reference that initialises the map.
+  categoryOrder?: string[];
   selectedPlace: { placeId: string } | null;
   selectedCategories: Set<string>;
   onToggleCategory: (categoryId: string) => void;
@@ -300,10 +304,9 @@ export function LocationMap({
       <div ref={mapRef} className="min-h-0 w-full flex-1" />
 
       {/* Right margin keeps the chips clear of Google's fullscreen button.
-          On a narrow map (phones) the chips stay on one row that scrolls,
-          with a faded edge as the hint; from @md they wrap onto more rows
-          so none is cut off. */}
-      <div className="absolute left-2 right-14 top-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] @max-md:scroll-rail @md:flex-wrap @md:gap-1 @md:overflow-visible @4xl:gap-1.5">
+          A frosted dock keeps labels legible over dense map text; on a narrow
+          map (phones) the chips scroll horizontally, and from @md they wrap. */}
+      <div className="absolute left-2 right-14 top-2 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-line/80 bg-surface/85 p-1.5 shadow-md backdrop-blur-md [scrollbar-width:none] @max-md:scroll-rail @md:flex-wrap @md:gap-1 @md:overflow-visible @4xl:gap-1.5">
         <button
           type="button"
           aria-pressed={showRings}
@@ -318,6 +321,10 @@ export function LocationMap({
           <WalkIcon className="size-3.5" />
           Walk rings
         </button>
+        <span
+          aria-hidden="true"
+          className="mx-0.5 h-4 w-px shrink-0 bg-line-strong"
+        />
         <button
           type="button"
           aria-pressed={selectedCategories.size === 0}
@@ -332,7 +339,17 @@ export function LocationMap({
         </button>
         {/* Picking a chip shows only the picked categories; picking more
             adds to them, and clearing the last one shows everything. */}
-        {placeGroups.map((group) => {
+        {(categoryOrder
+          ? [...placeGroups].sort((a, b) => {
+              const aIndex = categoryOrder.indexOf(a.id);
+              const bIndex = categoryOrder.indexOf(b.id);
+              return (
+                (aIndex === -1 ? Number.MAX_SAFE_INTEGER : aIndex) -
+                (bIndex === -1 ? Number.MAX_SAFE_INTEGER : bIndex)
+              );
+            })
+          : placeGroups
+        ).map((group) => {
           const picked = selectedCategories.has(group.id);
           const shown = isCategoryShown(selectedCategories, group.id);
 

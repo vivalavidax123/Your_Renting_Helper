@@ -78,9 +78,7 @@ export function ExploreWorkspace() {
   const split = useSplitWidth();
   const gridRef = useRef<HTMLDivElement>(null);
   // Categories the visitor picked, shared by the map chips and the list
-  // chips so they agree. Empty means none picked: the map shows every
-  // category. The map hides unpicked categories; the list keeps them all
-  // and moves the picked ones to the top.
+  // chips so they agree. Empty means none picked: both show every category.
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(
     new Set(),
   );
@@ -104,6 +102,15 @@ export function ExploreWorkspace() {
   const hasResult = placesState === "success" && location !== null;
   const coverage = hasResult ? getCoverage(placeGroups) : null;
   const savedEntry = saved.find((item) => item.id === locationId) ?? null;
+
+  // Match the active preset's weight order across Nearby amenities and Map
+  // chips so category order stays consistent everywhere on the page.
+  const weightById = new Map(
+    categoryScores.map((category) => [category.id, category.weight]),
+  );
+  const orderedPlaceGroups = [...placeGroups].sort(
+    (a, b) => (weightById.get(b.id) ?? -1) - (weightById.get(a.id) ?? -1),
+  );
 
   // On phones the search card fills most of the first screen, so a new
   // result would land out of sight. Bring the score to the top instead;
@@ -176,6 +183,17 @@ export function ExploreWorkspace() {
   function handleShowCategory(categoryId: string) {
     setSelectedCategories(new Set([categoryId]));
     setMobileTab("map");
+  }
+
+  function handleViewPlaces(categoryId: string) {
+    setSelectedCategories(new Set([categoryId]));
+    setMobileTab("places");
+
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById("nearby-amenities")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }
 
   function toggleCategory(categoryId: string) {
@@ -332,9 +350,11 @@ export function ExploreWorkspace() {
               <ScoreBreakdown
                 placesState={placesState}
                 categoryScores={categoryScores}
-                placeGroups={placeGroups}
+                placeGroups={orderedPlaceGroups}
+                profile={search.profile}
                 onSelectPlace={handleSelectPlace}
                 onShowCategory={handleShowCategory}
+                onViewPlaces={handleViewPlaces}
               />
               {hasResult ? (
                 <section
@@ -361,7 +381,7 @@ export function ExploreWorkspace() {
             >
               <NearbyPlacesList
                 placesState={placesState}
-                placeGroups={placeGroups}
+                placeGroups={orderedPlaceGroups}
                 categoryScores={categoryScores}
                 selectedPlaceId={selectedPlace?.placeId ?? null}
                 onSelectPlace={handleSelectPlace}
@@ -417,6 +437,7 @@ export function ExploreWorkspace() {
             <LocationMap
               location={hasResult ? location : null}
               placeGroups={placeGroups}
+              categoryOrder={orderedPlaceGroups.map((group) => group.id)}
               selectedPlace={selectedPlace}
               selectedCategories={selectedCategories}
               onToggleCategory={toggleCategory}

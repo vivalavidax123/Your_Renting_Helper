@@ -295,8 +295,16 @@ export function NearbyPlacesList({
     (place) => estimateWalkMinutes(place.distanceMeters) <= 10,
   ).length;
 
+  const visibleGroups =
+    selectedCategories.size === 0
+      ? placeGroups
+      : placeGroups.filter((group) => selectedCategories.has(group.id));
+
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5">
+    <section
+      id="nearby-amenities"
+      className="rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5"
+    >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-ink">Nearby amenities</h2>
@@ -311,22 +319,38 @@ export function NearbyPlacesList({
           ) : null}
         </div>
         {placesState === "success" ? (
-          <label className="flex items-center gap-2 text-xs font-medium text-ink-muted print:hidden">
-            Sort
-            <select
-              value={sortOrder}
-              onChange={(event) =>
-                setSortOrder(event.target.value as SortOrder)
-              }
-              className="focus-ring rounded-md border border-line bg-control px-2 py-1.5 text-sm font-normal text-ink"
-            >
-              {sortOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-wrap items-center gap-3 print:hidden">
+            {selectedCategories.size > 0 ? (
+              <span className="flex items-center gap-2 text-xs text-ink-muted">
+                <span>
+                  Showing {visibleGroups.length} of {placeGroups.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={onShowAllCategories}
+                  className="focus-ring rounded font-medium text-accent underline underline-offset-2 hover:text-accent-hover"
+                >
+                  Show all
+                </button>
+              </span>
+            ) : null}
+            <label className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+              Sort
+              <select
+                value={sortOrder}
+                onChange={(event) =>
+                  setSortOrder(event.target.value as SortOrder)
+                }
+                className="focus-ring rounded-md border border-line bg-control px-2 py-1.5 text-sm font-normal text-ink"
+              >
+                {sortOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         ) : null}
       </div>
 
@@ -336,7 +360,7 @@ export function NearbyPlacesList({
         <>
           <div
             role="group"
-            aria-label="Show categories"
+            aria-label="Filter categories"
             className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] max-sm:scroll-rail sm:mx-0 sm:flex-wrap sm:px-0 print:hidden"
           >
             <button
@@ -382,27 +406,25 @@ export function NearbyPlacesList({
             })}
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 @4xl:grid-cols-3">
-            {/* The list never hides a category; picked ones move to the
-                top (a stable sort keeps the rest in their usual order). */}
-            {[...placeGroups]
-              .sort(
-                (a, b) =>
-                  Number(selectedCategories.has(b.id)) -
-                  Number(selectedCategories.has(a.id)),
-              )
-              .map((group) => (
-                <CategorySection
-                  key={group.id}
-                  group={group}
-                  score={
-                    categoryScores.find((score) => score.id === group.id)?.score
-                  }
-                  sortOrder={sortOrder}
-                  selectedPlaceId={selectedPlaceId}
-                  onSelectPlace={onSelectPlace}
-                />
-              ))}
+          <div
+            className={`mt-3 grid grid-cols-1 gap-3 ${
+              visibleGroups.length === 1
+                ? "md:grid-cols-1"
+                : "md:grid-cols-2 @4xl:grid-cols-3"
+            }`}
+          >
+            {visibleGroups.map((group) => (
+              <CategorySection
+                key={group.id}
+                group={group}
+                score={
+                  categoryScores.find((score) => score.id === group.id)?.score
+                }
+                sortOrder={sortOrder}
+                selectedPlaceId={selectedPlaceId}
+                onSelectPlace={onSelectPlace}
+              />
+            ))}
           </div>
         </>
       ) : null}

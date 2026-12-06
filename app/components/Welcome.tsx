@@ -6,11 +6,7 @@ import { scoreBand, scoreBandClasses } from "@/app/lib/utils";
 import { useExplore } from "./ExploreProvider";
 import { CheckIcon, TrainIcon, WalkIcon } from "./icons";
 import { RecentSearches } from "./RecentSearches";
-import {
-  CategoryCardFace,
-  categoryCardClass,
-  categoryCardColor,
-} from "./ScoreBreakdown";
+import { CategoryCardFace, categoryCardClass } from "./ScoreBreakdown";
 import { ScoreRing } from "./ScoreRing";
 import { SearchForm } from "./SearchForm";
 
@@ -51,11 +47,11 @@ const exampleScores: CategoryScore[] = (
 });
 
 const exampleFacts = [
-  { Icon: WalkIcon, strong: "4 min", text: "walk to the nearest supermarket" },
+  { Icon: WalkIcon, strong: "4 min", text: "walk to nearest supermarket" },
   {
     Icon: TrainIcon,
     strong: "25 min",
-    text: "to Melbourne CBD by public transport",
+    text: "to Melbourne CBD by transit",
   },
   {
     Icon: CheckIcon,
@@ -65,44 +61,47 @@ const exampleFacts = [
 ];
 
 // Uses the result page's own pieces (ScoreRing, the category card face) so
-// the preview matches what a search actually shows.
+// the preview matches what a search actually shows. Stacked below the search
+// card at the same width so desktop is symmetric and phones see it too.
 function ExampleResult() {
   const band = scoreBand(exampleOverall);
 
   return (
     <aside
       aria-label="Example result"
-      className="hidden rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6 lg:block"
+      className="rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5"
     >
-      <p className="text-xs font-semibold uppercase tracking-widest text-ink-muted">
-        Example result
-      </p>
-      <div className="mt-4 flex items-center gap-4">
-        <ScoreRing score={exampleOverall} className="size-20" />
+      <div className="flex items-center gap-3.5">
+        <ScoreRing score={exampleOverall} compact className="size-14" />
         <div className="min-w-0">
-          <p className={`font-semibold ${scoreBandClasses[band.band].text}`}>
-            {band.label}
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold uppercase tracking-widest text-ink-muted">
+            <span>Example result</span>
+            <span aria-hidden="true">·</span>
+            <span
+              className={`normal-case tracking-normal ${scoreBandClasses[band.band].text}`}
+            >
+              {band.label}
+            </span>
           </p>
-          <p className="mt-0.5 text-sm text-ink-soft">
-            Every search gives you an overall score, tuned to how you live.
+          <p className="mt-0.5 text-xs text-ink-soft sm:text-sm">
+            Overall score out of 100, tuned to how you live.
           </p>
         </div>
       </div>
-      <ul className="mt-5 grid grid-cols-2 gap-2">
+
+      <ul className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {exampleScores.map((category) => (
           <li key={category.id}>
-            <div
-              className={categoryCardClass}
-              style={{ borderTopColor: categoryCardColor(category) }}
-            >
+            <div className={categoryCardClass}>
               <CategoryCardFace category={category} />
             </div>
           </li>
         ))}
       </ul>
-      <ul className="mt-5 space-y-2 border-t border-line pt-4 text-sm text-ink-soft">
+
+      <ul className="mt-3.5 grid grid-cols-1 gap-2 border-t border-line pt-3.5 text-xs text-ink-soft sm:grid-cols-3 sm:gap-3">
         {exampleFacts.map(({ Icon, strong, text }) => (
-          <li key={strong} className="flex items-center gap-2.5">
+          <li key={strong} className="flex items-center gap-2">
             <Icon className="size-4 shrink-0 text-accent" />
             <span>
               <span className="font-semibold text-ink">{strong}</span> {text}
@@ -114,9 +113,9 @@ function ExampleResult() {
   );
 }
 
-// The home page before any search: one search card and an example result,
-// with no map and no provider request. The first search swaps this for the
-// full workspace (ExploreWorkspace decides which one to render).
+// The home page before any search: one search card stacked cleanly above an
+// example result, with no map and no provider request. The first search swaps
+// this for the full workspace (ExploreWorkspace decides which one to render).
 export function Welcome({
   onToggleSaved,
 }: {
@@ -125,19 +124,17 @@ export function Welcome({
   const search = useExplore();
 
   return (
-    // Same outer padding and max width as the site header, so the logo and
-    // the cards line up.
-    <main className="flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-8 lg:pt-10">
-      <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-8">
-          <h1 className="max-w-lg text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">
+    <main className="flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-8 lg:pt-8">
+      <div className="mx-auto max-w-4xl space-y-5">
+        <section className="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-7">
+          <h1 className="max-w-xl text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">
             Find a location that fits your everyday life.
           </h1>
-          <p className="mt-3 max-w-lg text-sm leading-6 text-ink-muted">
+          <p className="mt-2.5 max-w-xl text-sm leading-6 text-ink-muted">
             See the shops, transport and services around any address, scored for
             the way you live. Best for Melbourne. No account needed.
           </p>
-          <div className="mt-6">
+          <div className="mt-5">
             <SearchForm
               autocomplete={search.autocomplete}
               searchState={search.searchState}
@@ -146,7 +143,7 @@ export function Welcome({
               onSearch={search.handleSearch}
             />
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+          <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
             <span>Try a suburb:</span>
             {exampleSuburbs.map((query) => (
               <button

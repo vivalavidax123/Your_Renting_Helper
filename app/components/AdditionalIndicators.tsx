@@ -18,14 +18,15 @@ const indicatorIcons: Record<string, ReactNode> = {
 };
 
 // Three-step meters for the indicators whose value is a level, so the
-// level is visible without reading the word.
-const meterLevels: Record<string, number> = {
-  Light: 1,
-  Medium: 2,
-  High: 3,
-  Lower: 1,
-  Moderate: 2,
-  Higher: 3,
+// level is visible without reading the word. Polarity matters: "Higher" car
+// reliance is a tradeoff (amber), whereas "Lower" car reliance is favourable.
+const meterLevels: Record<string, { steps: number; barClass: string }> = {
+  Light: { steps: 1, barClass: "bg-score-mid" },
+  Medium: { steps: 2, barClass: "bg-accent" },
+  High: { steps: 3, barClass: "bg-score-high" },
+  Lower: { steps: 1, barClass: "bg-score-high" },
+  Moderate: { steps: 2, barClass: "bg-score-mid" },
+  Higher: { steps: 3, barClass: "bg-score-mid" },
 };
 
 export function AdditionalIndicators({
@@ -64,12 +65,12 @@ export function AdditionalIndicators({
       ) : (
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {derivedIndicators.map((indicator) => {
-            const level = meterLevels[indicator.value];
+            const meter = meterLevels[indicator.value];
 
             return (
               <div
                 key={indicator.label}
-                className="rounded-lg bg-surface-subtle px-3 py-3"
+                className="rounded-lg border border-line bg-surface-subtle px-3 py-3"
               >
                 <h3 className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
                   {indicatorIcons[indicator.label]}
@@ -77,12 +78,12 @@ export function AdditionalIndicators({
                 </h3>
                 <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-ink">
                   {indicator.value}
-                  {level ? (
+                  {meter ? (
                     <span aria-hidden="true" className="flex gap-0.5">
                       {[1, 2, 3].map((step) => (
                         <span
                           key={step}
-                          className={`h-1.5 w-4 rounded-full ${step <= level ? "bg-accent" : "bg-score-track"}`}
+                          className={`h-1.5 w-4 rounded-full ${step <= meter.steps ? meter.barClass : "bg-score-track"}`}
                         />
                       ))}
                     </span>
