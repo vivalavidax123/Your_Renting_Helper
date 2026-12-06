@@ -40,7 +40,9 @@ export function collectEvidence(...contexts: unknown[]): Evidence {
     if (typeof value === "number") {
       (key.endsWith("Meters")
         ? evidence.meters
-        : key.endsWith("Minutes")
+        : // "Minutes" anywhere in the key, so driveMinutesWithTolls and
+          // driveMinutesNoTraffic count as minutes too.
+          key.includes("Minutes")
           ? evidence.minutes
           : evidence.plain
       ).push(value);
