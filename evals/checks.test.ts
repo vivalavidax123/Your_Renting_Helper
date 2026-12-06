@@ -57,15 +57,20 @@ describe("collectEvidence", () => {
     expect(evidence.minutes).toEqual([8, 8, 19]);
   });
 
-  it("treats *Minutes keys, such as tool travel times, as minutes", () => {
+  it("treats keys containing Minutes, such as tool travel times, as minutes", () => {
     const evidence = collectEvidence({
       driveMinutes: 35,
+      driveMinutesNoTraffic: 25,
+      driveMinutesWithTolls: 30,
       transitMinutes: null,
     });
 
-    expect(evidence.minutes).toEqual([35]);
+    expect(evidence.minutes).toEqual([35, 25, 30]);
     expect(
-      findUnsupportedNumbers("About 35 minutes by car.", evidence),
+      findUnsupportedNumbers(
+        "About 35 minutes by car, or 30 minutes with tolls.",
+        evidence,
+      ),
     ).toEqual([]);
   });
 
