@@ -19,7 +19,7 @@ Status reviewed against committed `HEAD` on 2026-12-06.
 | Persistence          | PostgreSQL through Prisma                                  |
 | Authentication       | Email/password and Google OAuth through Better Auth        |
 | Quality gates        | Prettier, ESLint, TypeScript, Vitest, and production build |
-| Automated tests      | 171 tests across 25 test files                             |
+| Automated tests      | 173 tests across 25 test files                             |
 | Production readiness | Not production-ready; hardening gaps are listed below      |
 
 The core renter workflow is implemented:
@@ -58,7 +58,7 @@ The product direction remains amenities-first. Scores are compact summaries; nea
 - Optional Transitland bus-stop, route, destination, and departure enrichment.
 - Derived walkability, transit, density, convenience, and car-reliance indicators, shown as a tile grid below the nearby amenities list (above compare) and also fed to the AI analyst context.
 - A "More about this location" card, placed after the location indicators and above compare, with three on-demand sections (commute, community rent, terrain). Each one mounts and fetches only when first opened, because commute and terrain call paid provider APIs on every request. An opened card can be hidden again; hiding uses CSS rather than unmounting, so reopening repeats no paid request and keeps the rent form's input. Each leads with its answer, keeps data sources visible, and folds method notes into a collapsed "How this is measured" section.
-- Direct distance plus Google weekday 8am driving time (typical traffic, with the no-traffic time alongside) and public-transport time to Melbourne CBD.
+- Direct distance plus Google weekday 8am driving time (typical traffic, with the no-traffic time alongside) and public-transport time to Melbourne CBD. Each known time opens the same trip in Google Maps in a new tab, set to depart at that 8am (`googleMapsDirectionsUrl` in `utils.ts`). The official Maps URLs format has no departure time, so the link uses the Google Maps website's undocumented `data=` format; if that changes, the link still opens the route but leaves now, and the Google Maps phone app may ignore the time.
 - Terrain card measuring how hilly the land within 1.5 km is, from Google Elevation samples. It is shown as separate evidence and does not change any score.
 - Radius-based community median rent estimates for matching property type and bedroom count.
 - Authenticated rent reporting with one updatable report per user/location/property combination.
@@ -582,10 +582,10 @@ GitHub Actions runs on pushes to main and pull requests targeting main:
 5. npm run test
 6. npm run build with non-secret placeholder configuration
 
-The current 171-test suite across 25 files covers:
+The current 173-test suite across 25 files covers:
 
 - scoring behaviour and invariants;
-- formatting (including Melbourne-time evidence dates and compact review counts), coordinate parsing and range checks, distance, walk-time and time utilities, score-band boundaries, the category-pick rule, the comparison summary, plus the same-site check for sign-in return paths and the split-divider width limits and keyboard steps;
+- formatting (including Melbourne-time evidence dates and compact review counts), coordinate parsing and range checks, distance, walk-time and time utilities, score-band boundaries, the category-pick rule, the Google Maps directions link (Melbourne wall-clock departure in both daylight and standard time), the comparison summary, plus the same-site check for sign-in return paths and the split-divider width limits and keyboard steps;
 - request parsing for scoring options and chat questions;
 - API-envelope validation;
 - derived indicators;

@@ -64,6 +64,8 @@ describe("getCbdTravel", () => {
     // Both modes leave at the same weekday 08:00 so they can be compared.
     expect(drive.body.departureTime).toMatch(/T\d{2}:00:00\.000Z$/);
     expect(drive.body.departureTime).toBe(transit.body.departureTime);
+    // The card's Google Maps links reuse the same departure.
+    expect(result.departureTime).toBe(drive.body.departureTime);
   });
 
   it("still returns distance when the Google key is missing", async () => {
