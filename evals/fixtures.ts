@@ -29,6 +29,7 @@ function cbdTravel(
   straightLineDistanceMeters: number,
   driveMinutes: number | null,
   driveMinutesNoTraffic: number | null,
+  driveMinutesWithTolls: number | null,
   transitMinutes: number | null,
 ) {
   return {
@@ -37,6 +38,7 @@ function cbdTravel(
     straightLineDistanceMeters,
     driveMinutes,
     driveMinutesNoTraffic,
+    driveMinutesWithTolls,
     transitMinutes,
     note:
       driveMinutes === null || transitMinutes === null
@@ -114,7 +116,7 @@ const innerCity: Fixture = {
     ],
   }),
   toolResults: {
-    get_cbd_travel: cbdTravel(5800, 25, 15, 30),
+    get_cbd_travel: cbdTravel(5800, 25, 15, null, 30),
     get_terrain: {
       level: "gentle",
       radiusMeters: 1500,
@@ -160,7 +162,7 @@ const outerSuburb: Fixture = {
     services: [],
   }),
   toolResults: {
-    get_cbd_travel: cbdTravel(24500, 55, 30, 60),
+    get_cbd_travel: cbdTravel(24500, 55, 30, 45, 60),
     get_terrain: {
       level: "flat",
       radiusMeters: 1500,
@@ -192,7 +194,7 @@ const sparseData: Fixture = {
   }),
   // No public transport time and no rent reports: the analyst has to say so.
   toolResults: {
-    get_cbd_travel: cbdTravel(44000, 65, 55, null),
+    get_cbd_travel: cbdTravel(44000, 65, 55, null, null),
     get_terrain: {
       level: "steep",
       radiusMeters: 1500,

@@ -20,9 +20,11 @@ export type RequestState = "idle" | "loading" | "success" | "error";
 
 export type CbdTravel = {
   distanceMeters: number;
-  // Driving at the 8 am weekday departure, with typical traffic.
+  // Driving at the 8 am weekday departure, with typical traffic, avoiding
+  // toll roads. The toll time is set only when a toll route is quicker.
   driveMinutes: number | null;
   driveMinutesNoTraffic: number | null;
+  driveMinutesWithTolls: number | null;
   transitMinutes: number | null;
   // The weekday 8 am departure (ISO, UTC) both times were calculated for.
   departureTime: string;

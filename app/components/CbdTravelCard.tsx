@@ -15,6 +15,8 @@ function isCbdTravelPayload(value: Record<string, unknown>) {
     (typeof travel.driveMinutes === "number" || travel.driveMinutes === null) &&
     (typeof travel.driveMinutesNoTraffic === "number" ||
       travel.driveMinutesNoTraffic === null) &&
+    (typeof travel.driveMinutesWithTolls === "number" ||
+      travel.driveMinutesWithTolls === null) &&
     (typeof travel.transitMinutes === "number" ||
       travel.transitMinutes === null) &&
     typeof travel.departureTime === "string" &&
@@ -28,7 +30,8 @@ function formatMinutes(value: number | null) {
   const hours = Math.floor(value / 60);
   const minutes = value % 60;
 
-  return hours > 0 ? `${hours} hr ${minutes} min` : `${minutes} min`;
+  if (hours === 0) return `${minutes} min`;
+  return minutes === 0 ? `${hours} hr` : `${hours} hr ${minutes} min`;
 }
 
 const tileClass = "block rounded-lg bg-surface-subtle p-3";
@@ -38,12 +41,12 @@ const tileClass = "block rounded-lg bg-surface-subtle p-3";
 function TravelTile({
   label,
   minutes,
-  note,
+  notes = [],
   href,
 }: {
   label: string;
   minutes: number | null;
-  note?: string;
+  notes?: string[];
   href: string;
 }) {
   const body = (
@@ -52,9 +55,11 @@ function TravelTile({
       <span className="mt-1 block text-2xl font-semibold text-ink">
         {formatMinutes(minutes)}
       </span>
-      {note ? (
-        <span className="mt-0.5 block text-xs text-ink-muted">{note}</span>
-      ) : null}
+      {notes.map((note) => (
+        <span key={note} className="mt-0.5 block text-xs text-ink-muted">
+          {note}
+        </span>
+      ))}
     </>
   );
 
@@ -156,13 +161,16 @@ export function CbdTravelCard({ location }: { location: GeocodeLocation }) {
               )}
             />
             <TravelTile
-              label="Driving"
+              label="Driving, no tolls"
               minutes={travel.driveMinutes}
-              note={
+              notes={[
                 travel.driveMinutesNoTraffic !== null
                   ? `${formatMinutes(travel.driveMinutesNoTraffic)} without traffic`
-                  : undefined
-              }
+                  : null,
+                travel.driveMinutesWithTolls !== null
+                  ? `With tolls: ${formatMinutes(travel.driveMinutesWithTolls)}`
+                  : null,
+              ].filter((note): note is string => note !== null)}
               href={googleMapsDirectionsUrl(
                 location,
                 "drive",
@@ -191,8 +199,13 @@ export function CbdTravelCard({ location }: { location: GeocodeLocation }) {
               transport uses the usual timetable.
             </li>
             <li>
-              Driving uses Google&apos;s typical traffic for that time; the
-              smaller figure shows the same route with no traffic.
+              Driving avoids toll roads and uses Google&apos;s typical traffic
+              for that time; &ldquo;without traffic&rdquo; is the same route on
+              empty roads.
+            </li>
+            <li>
+              &ldquo;With tolls&rdquo; appears only when a route using toll
+              roads is quicker. Toll prices are not shown.
             </li>
             <li>Both times are rounded to the nearest 5 minutes.</li>
             <li>Actual trips vary.</li>

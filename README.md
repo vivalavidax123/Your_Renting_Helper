@@ -26,7 +26,7 @@ Your Renting Helper is a personal web prototype for comparing how convenient a r
 - Open the map in fullscreen and follow non-transport amenities into Google Maps.
 - See walking times and car reliance, and open CBD travel, terrain, and community rent when you want them.
 - Copy a result's link to share it, print it, and read a plain-language page on how the score works.
-- See direct distance plus weekday 8am driving time (with typical traffic) and public-transport time to Melbourne CBD.
+- See direct distance plus weekday 8am driving time (with typical traffic, avoiding tolls, and the toll-road time when quicker) and public-transport time to Melbourne CBD, each opening the trip in Google Maps.
 - Check how hilly the area is (average and steepest slopes within 1.5 km), useful if hills matter for your car, bike, or walks.
 - See like-for-like community rent medians and, when signed in, contribute a known weekly rent.
 - When signed in, ask a grounded AI analyst what the displayed score and nearby amenities could mean for day-to-day renting. It can look up CBD travel, terrain, and community rent when a question needs them, and shows what it checked.
