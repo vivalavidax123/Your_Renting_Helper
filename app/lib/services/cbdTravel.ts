@@ -137,22 +137,52 @@ async function fetchDrivingMinutes(
   departureTime: Date,
 ) {
   // TRAFFIC_AWARE_OPTIMAL uses Google's typical traffic for the departure
-  // time. staticDuration is the same route without traffic.
-  const route = await requestGoogleRoute({
-    apiKey,
-    latitude,
-    longitude,
-    fieldMask: "routes.duration,routes.staticDuration",
-    body: {
-      travelMode: "DRIVE",
-      routingPreference: "TRAFFIC_AWARE_OPTIMAL",
-      departureTime: departureTime.toISOString(),
-    },
-  });
+  // time. The main time avoids toll roads; staticDuration is that same route
+  // without traffic. A second request allows tolls, so the card can show the
+  // toll route when it is faster. (Toll prices would need Google's most
+  // expensive billing tier, so they are not requested.)
+  const request = (avoidTolls: boolean) =>
+    requestGoogleRoute({
+      apiKey,
+      latitude,
+      longitude,
+      fieldMask: avoidTolls
+        ? "routes.duration,routes.staticDuration"
+        : "routes.duration",
+      body: {
+        travelMode: "DRIVE",
+        routingPreference: "TRAFFIC_AWARE_OPTIMAL",
+        departureTime: departureTime.toISOString(),
+        ...(avoidTolls ? { routeModifiers: { avoidTolls: true } } : {}),
+      },
+    });
+  const [noTolls, withTolls] = await Promise.allSettled([
+    request(true),
+    request(false),
+  ]);
+
+  if (noTolls.status === "rejected") {
+    throw noTolls.reason;
+  }
+
+  if (withTolls.status === "rejected") {
+    console.error("CBD toll route failed:", withTolls.reason);
+  }
+
+  const withTraffic = durationToNearestFiveMinutes(noTolls.value?.duration);
+  const tollMinutes =
+    withTolls.status === "fulfilled"
+      ? durationToNearestFiveMinutes(withTolls.value?.duration)
+      : null;
 
   return {
-    withTraffic: durationToNearestFiveMinutes(route?.duration),
-    noTraffic: durationToNearestFiveMinutes(route?.staticDuration),
+    withTraffic,
+    noTraffic: durationToNearestFiveMinutes(noTolls.value?.staticDuration),
+    // Only worth showing when the toll route is actually quicker.
+    withTolls:
+      tollMinutes !== null && withTraffic !== null && tollMinutes < withTraffic
+        ? tollMinutes
+        : null,
   };
 }
 
@@ -194,6 +224,7 @@ export async function getCbdTravel(
       distanceMeters,
       driveMinutes: null,
       driveMinutesNoTraffic: null,
+      driveMinutesWithTolls: null,
       transitMinutes: null,
       departureTime: departureTime.toISOString(),
       warning: "Travel times are unavailable right now.",
@@ -228,6 +259,7 @@ export async function getCbdTravel(
     distanceMeters,
     driveMinutes,
     driveMinutesNoTraffic: driveTimes?.noTraffic ?? null,
+    driveMinutesWithTolls: driveTimes?.withTolls ?? null,
     transitMinutes,
     departureTime: departureTime.toISOString(),
     warning,

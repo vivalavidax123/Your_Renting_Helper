@@ -19,7 +19,7 @@ Status reviewed against committed `HEAD` on 2026-12-06.
 | Persistence          | PostgreSQL through Prisma                                  |
 | Authentication       | Email/password and Google OAuth through Better Auth        |
 | Quality gates        | Prettier, ESLint, TypeScript, Vitest, and production build |
-| Automated tests      | 173 tests across 25 test files                             |
+| Automated tests      | 174 tests across 25 test files                             |
 | Production readiness | Not production-ready; hardening gaps are listed below      |
 
 The core renter workflow is implemented:
@@ -58,7 +58,7 @@ The product direction remains amenities-first. Scores are compact summaries; nea
 - Optional Transitland bus-stop, route, destination, and departure enrichment.
 - Derived walkability, transit, density, convenience, and car-reliance indicators, shown as a tile grid below the nearby amenities list (above compare) and also fed to the AI analyst context.
 - A "More about this location" card, placed after the location indicators and above compare, with three on-demand sections (commute, community rent, terrain). Each one mounts and fetches only when first opened, because commute and terrain call paid provider APIs on every request. An opened card can be hidden again; hiding uses CSS rather than unmounting, so reopening repeats no paid request and keeps the rent form's input. Each leads with its answer, keeps data sources visible, and folds method notes into a collapsed "How this is measured" section.
-- Direct distance plus Google weekday 8am driving time (typical traffic, with the no-traffic time alongside) and public-transport time to Melbourne CBD. Each known time opens the same trip in Google Maps in a new tab, set to depart at that 8am (`googleMapsDirectionsUrl` in `utils.ts`). The official Maps URLs format has no departure time, so the link uses the Google Maps website's undocumented `data=` format; if that changes, the link still opens the route but leaves now, and the Google Maps phone app may ignore the time.
+- Direct distance plus Google weekday 8am driving time (typical traffic, avoiding toll roads, with the no-traffic time alongside, and the toll-road time when that is quicker) and public-transport time to Melbourne CBD. Each known time opens the same trip in Google Maps in a new tab, set to depart at that 8am, and for driving to avoid tolls (`googleMapsDirectionsUrl` in `utils.ts`). The official Maps URLs format has no departure time, so the link uses the Google Maps website's undocumented `data=` format; if that changes, the link still opens the route but leaves now, and the Google Maps phone app may ignore the time.
 - Terrain card measuring how hilly the land within 1.5 km is, from Google Elevation samples. It is shown as separate evidence and does not change any score.
 - Radius-based community median rent estimates for matching property type and bedroom count.
 - Authenticated rent reporting with one updatable report per user/location/property combination.
@@ -250,17 +250,19 @@ Profile and preset changes recalculate scores in the browser from the existing p
 | POST /api/rent-estimates              | Signed in                                    | Create or update the caller's rent report for a location/property combination                     |
 | /api/auth/[...all]                    | Better Auth                                  | Sign-up, sign-in, sign-out, sessions, and OAuth callbacks                                         |
 
-CBD travel makes two Google Routes `computeRoutes` calls with the server-only
-`GOOGLE_MAPS_API_KEY`, both leaving at a representative weekday 8:00 am in
-`Australia/Melbourne`. Driving uses `TRAFFIC_AWARE_OPTIMAL` and reads
-`duration` (typical traffic) and `staticDuration` (no traffic); transit reads
-`duration`. Results are rounded to the nearest five minutes. If the driving
-call fails there is no fallback estimate, because a no-traffic time would be
-far too low at 8 am. The browser map key is never used for these web-service
+CBD travel makes three Google Routes `computeRoutes` calls with the server-only
+`GOOGLE_MAPS_API_KEY`, all leaving at a representative weekday 8:00 am in
+`Australia/Melbourne`. The main driving call uses `TRAFFIC_AWARE_OPTIMAL` with
+`avoidTolls` and reads `duration` (typical traffic) and `staticDuration` (no
+traffic); a second driving call allows tolls and its time is shown only when it
+is quicker. Toll prices are not requested, because they need Google's most
+expensive Routes tier. Transit reads `duration`. Results are rounded to the
+nearest five minutes. If the main driving call fails there is no fallback
+estimate, because a no-traffic time would be far too low at 8 am. The browser map key is never used for these web-service
 requests. Google's terms do not allow caching route durations, so they are
 fetched per request and not stored in the database. When the key is missing,
 the server log names it and visitors see only a plain "unavailable" message.
-The traffic-aware driving call is billed as a Routes "Pro" request; set a
+Both traffic-aware driving calls are billed as Routes "Pro" requests; set a
 daily Routes API quota in Google Cloud Console to cap spend.
 
 Terrain samples 81 points: the address plus every 150 m along eight compass
@@ -582,7 +584,7 @@ GitHub Actions runs on pushes to main and pull requests targeting main:
 5. npm run test
 6. npm run build with non-secret placeholder configuration
 
-The current 173-test suite across 25 files covers:
+The current 174-test suite across 25 files covers:
 
 - scoring behaviour and invariants;
 - formatting (including Melbourne-time evidence dates and compact review counts), coordinate parsing and range checks, distance, walk-time and time utilities, score-band boundaries, the category-pick rule, the Google Maps directions link (Melbourne wall-clock departure in both daylight and standard time), the comparison summary, plus the same-site check for sign-in return paths and the split-divider width limits and keyboard steps;
@@ -613,7 +615,7 @@ The tests mock provider, auth, or database dependencies where appropriate. CI do
 ### Reliability and operations
 
 - No application-level rate limiting on provider-backed search, CBD, AI analyst, or authenticated rent-contribution routes. Analyst tool calls also spend Google quota when the model decides to check CBD travel or terrain.
-- /api/cbd-travel and /api/terrain prevent response caching and call their providers on every request, creating a quota and cost-exposure risk. The hosted Google project caps Routes API at 300 requests a day (two per CBD lookup). Google's terms do not allow storing route durations; terrain never changes, so it is a good candidate for storage if usage grows.
+- /api/cbd-travel and /api/terrain prevent response caching and call their providers on every request, creating a quota and cost-exposure risk. The hosted Google project caps Routes API at 300 requests a day (three per CBD lookup). Google's terms do not allow storing route durations; terrain never changes, so it is a good candidate for storage if usage grows.
 - No structured logging, monitoring dashboard, tracing, or error-tracking integration.
 - A database outage silently falls back to live Google calls and can increase quota usage.
 - Provider calls run within the request lifecycle; there are no background jobs or retries.

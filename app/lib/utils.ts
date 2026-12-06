@@ -291,8 +291,13 @@ export function googleMapsDirectionsUrl(
     "Melbourne Town Hall, Melbourne VIC 3000",
   );
   const seconds = melbourneWallClockSeconds(new Date(departureTime));
-  // !6e0 = "depart at", !8j = the time, !3e = travel mode (0 drive, 3 transit).
-  const modeCode = mode === "transit" ? 3 : 0;
+  // !6e0 = "depart at", !8j = the time, !3e = travel mode (0 drive, 3
+  // transit). Driving adds !2b1 ("avoid tolls") to match the card's main
+  // driving time; the !4m/!2m counts give how many parts follow.
+  const options =
+    mode === "transit"
+      ? `!4m6!4m5!2m3!6e0!7e2!8j${seconds}!3e3`
+      : `!4m7!4m6!2m4!2b1!6e0!7e2!8j${seconds}!3e0`;
 
-  return `https://www.google.com/maps/dir/${origin.latitude},${origin.longitude}/${destination}/data=!4m6!4m5!2m3!6e0!7e2!8j${seconds}!3e${modeCode}`;
+  return `https://www.google.com/maps/dir/${origin.latitude},${origin.longitude}/${destination}/data=${options}`;
 }

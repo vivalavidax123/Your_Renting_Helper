@@ -247,7 +247,7 @@ describe("googleMapsDirectionsUrl", () => {
     );
   });
 
-  it("leaves at 8 am Melbourne standard time and sets driving mode", () => {
+  it("leaves at 8 am Melbourne standard time and drives avoiding tolls", () => {
     // 08:00 AEST on Tue 11 Aug 2026 is 22:00 UTC the day before.
     const url = googleMapsDirectionsUrl(
       boxHill,
@@ -255,6 +255,8 @@ describe("googleMapsDirectionsUrl", () => {
       "2026-08-10T22:00:00.000Z",
     );
 
-    expect(url).toContain(`!8j${Date.UTC(2026, 7, 11, 8) / 1000}!3e0`);
+    expect(url).toContain(
+      `data=!4m7!4m6!2m4!2b1!6e0!7e2!8j${Date.UTC(2026, 7, 11, 8) / 1000}!3e0`,
+    );
   });
 });
