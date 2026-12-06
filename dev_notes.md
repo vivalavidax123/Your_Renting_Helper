@@ -13,7 +13,7 @@ Status reviewed against committed `HEAD` on 2026-12-06.
 | Area                 | Current state                                              |
 | -------------------- | ---------------------------------------------------------- |
 | Product              | Deployed functional prototype                              |
-| Public application   | https://rent-score-prototype.vercel.app/                   |
+| Public application   | https://renting-helper.vercel.app/                         |
 | Primary branch       | `main`; Vercel auto-deploys changes pushed to it           |
 | Application shape    | Full-stack Next.js application in one repository           |
 | Persistence          | PostgreSQL through Prisma                                  |
@@ -561,6 +561,8 @@ Do not delete UserSavedLocation merely to invalidate scores.
 - Vercel hosts the application and deploys main.
 - Neon supplies separate hosted PostgreSQL branches for development and production.
 - Environment variables are scoped in the linked Vercel project.
+- The production domain is renting-helper.vercel.app. The original rent-score-prototype.vercel.app domain stays attached and permanently redirects (308) to it, so older links keep working. The Vercel project itself is still named rent-score-prototype, which is why preview URLs keep that prefix.
+- Changing the production domain means updating BETTER_AUTH_URL in Vercel and redeploying, adding the new /api/auth/callback/google URI to the Google OAuth client, and adding the new domain to the browser Maps key's website restrictions.
 - Database migration remains a separate explicit release operation.
 
 ### Docker Compose

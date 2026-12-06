@@ -2,7 +2,7 @@
 
 Your Renting Helper is a personal web prototype for comparing how convenient a rental location is for everyday life. Search an Australian address or suburb to explore nearby amenities, transport access, practical services, and a compact location score.
 
-[Open the live demo](https://rent-score-prototype.vercel.app/)
+[Open the live demo](https://renting-helper.vercel.app/)
 
 ![Location result for Brunswick VIC: overall score 93, category scores, and the amenity map filling the right side of the page](docs/images/result-page.jpg)
 
